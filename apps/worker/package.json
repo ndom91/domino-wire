@@ -16,7 +16,7 @@
     "@dn/jobs": "workspace:*",
     "@dn/server": "workspace:*",
     "drizzle-orm": "0.45.4",
-    "pg-boss": "12.39.0",
+    "pg-boss": "12.40.0",
     "tsx": "4.23.15"
   }
 }
