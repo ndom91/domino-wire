@@ -18,7 +18,7 @@
     "boring-avatars": "2.0.4",
     "d3-scale": "4.0.3",
     "d3-shape": "3.2.1",
-    "tailwind-merge": "3.7.1"
+    "tailwind-merge": "3.7.3"
   },
   "peerDependencies": {
     "react": "^19",
@@ -27,7 +27,7 @@
   "devDependencies": {
     "@types/d3-scale": "4.0.9",
     "@types/d3-shape": "3.2.0",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
