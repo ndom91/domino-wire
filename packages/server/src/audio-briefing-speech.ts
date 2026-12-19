@@ -3,14 +3,24 @@ import type { AudioBriefingStyle } from '@dn/schemas'
 export const DRAMA_MODEL = 'drama-3'
 
 const delivery = {
-  professional: 'calm newsreader, clear articulation, measured pace',
+  professional: 'fast-paced news anchor, speaking quickly and clearly',
   radio: 'warm, conversational radio host, lively but unhurried',
 } satisfies Record<AudioBriefingStyle, string>
 
 function dramaInput(text: string, style: AudioBriefingStyle) {
   // Only the speech service sees these cues. A request can contain several short paragraphs.
   const spoken = text.replace(/\n\s*\n/g, ' [short pause] ')
-  return `<|speaker:0|> [${delivery[style]}] ${spoken}`
+  // Drama 3 has no numeric speed control. Reapply the pace after each emotion or pause.
+  const reading =
+    style === 'professional'
+      ? spoken
+          .split(/(\[[^\]]+\])/)
+          .map((part) => part.trim())
+          .filter(Boolean)
+          .map((part) => (part.startsWith('[') ? part : `<fast>${part}</fast>`))
+          .join(' ')
+      : spoken
+  return `<|speaker:0|> [${delivery[style]}] ${reading}`
 }
 
 export async function synthesizeBriefing(

@@ -15,6 +15,28 @@ function wav() {
 }
 
 describe('audio briefing speech', () => {
+  it('speeds up professional speech while keeping pauses and emotions outside the fast tags', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(wav()))
+    try {
+      const provider = createSpeechProvider({
+        AUDIO_PROTOTYPE_TTS_URL: 'http://tts',
+        AUDIO_PROTOTYPE_TTS_MODEL: 'drama-3',
+      })
+      await provider?.synthesize(
+        'Welcome. [calm] The bridge is open.\n\n[grateful] Thanks for listening.',
+        new AbortController().signal,
+        'professional',
+      )
+      const body = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))
+      expect(body.input).toContain(
+        '<fast>Welcome.</fast> [calm] <fast>The bridge is open.</fast> [short pause] [grateful] <fast>Thanks for listening.</fast>',
+      )
+      expect(body).not.toHaveProperty('speed')
+    } finally {
+      fetcher.mockRestore()
+    }
+  })
+
   it('splits Drama 3 at sentence boundaries and repeats the speaker tag and seed', async () => {
     const provider = createSpeechProvider({
       AUDIO_PROTOTYPE_TTS_URL: 'http://tts',
