@@ -1068,6 +1068,7 @@ describe('Briefing', () => {
     )
     clearCache()
     vi.stubEnv('AUDIO_PROTOTYPE_TTS_URL', 'http://speech.test')
+    vi.stubEnv('AUDIO_PROTOTYPE_TTS_MODEL', 'drama-3')
     let finishWriting: (script: string) => void = () => {}
     const writing = new Promise<string>((resolve) => {
       finishWriting = resolve
@@ -1103,7 +1104,7 @@ describe('Briefing', () => {
       // A reload reattaches to the same briefing instead of being turned away.
       const resumed = await call('/api/v1/briefing/audio-prototype')
       expect(resumed.status).toBe(200)
-      finishWriting('A spoken script.')
+      finishWriting('[calm] A spoken script.')
       while (true) {
         const part = await reader?.read()
         if (!part || part.done) break
@@ -1115,15 +1116,23 @@ describe('Briefing', () => {
         .map((line) => JSON.parse(line))
       expect(events.map((event) => event.type)).toEqual(['selected', 'stage', 'stage', 'result'])
       expect(events.slice(1, 3).map((event) => event.stage)).toEqual(['writing', 'recording'])
+      expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body)).input).toBe(
+        '<|speaker:0|> [calm newsreader, clear articulation, measured pace] [calm] A spoken script.',
+      )
+      expect(events[2].transcript).toBe('A spoken script.')
       expect(events[3]).toMatchObject({
         transcript: 'A spoken script.',
         contentType: 'audio/wav',
         stories: events[0].stories,
       })
-      expect((await resumed.text()).trim().split('\n').map((line) => JSON.parse(line))).toEqual(
-        events,
-      )
+      expect(
+        (await resumed.text())
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line)),
+      ).toEqual(events)
       expect(writer).toHaveBeenCalledTimes(1)
+      expect(writer.mock.calls[0]?.[0].emotionCues).toBe(true)
       // A finished briefing can still be collected after leaving the page.
       const later = await call('/api/v1/briefing/audio-prototype')
       expect((await later.text()).trim().split('\n').at(-1)).toBe(JSON.stringify(events[3]))
@@ -1176,6 +1185,7 @@ describe('Briefing', () => {
       ])
       // The one-line greeting joins the first story instead of being its own request.
       const inputs = fetcher.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).input)
+      expect(writer.mock.calls[0]?.[0].emotionCues).toBe(false)
       expect(inputs).toEqual([`Hi there.\n\n${paragraph('one')}`, paragraph('two')])
       expect(events.slice(3, 5).map((event) => event.index)).toEqual([0, 1])
       expect(events[3].audio).toBe(wav.toString('base64'))

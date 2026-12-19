@@ -56,6 +56,7 @@ export interface GenerationProvider {
     stories: { title: string; summary: string | null }[]
     greeting: { name: string; date: string }
     style: AudioBriefingStyle
+    emotionCues?: boolean
     signal: AbortSignal
   }): Promise<string>
   /** One call with several candidates side by side: which one, if any, is the same development. */

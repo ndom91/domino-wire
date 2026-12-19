@@ -1,12 +1,5 @@
 import { schema } from '@dn/db'
-import {
-  concatWav,
-  countryFromHeader,
-  formatDate,
-  plural,
-  speechParagraphs,
-  spokenDate,
-} from '@dn/domain'
+import { concatWav, countryFromHeader, formatDate, plural, spokenDate } from '@dn/domain'
 import {
   type ApiErrorBody,
   type ApiErrorCode,
@@ -526,7 +519,7 @@ const routes: Route[] = [
     const running = runningAudioBriefing(userId)
     if (running)
       return wantsStream ? streamAudioBriefing(running, chunks) : audioBriefingJson(running)
-    const synthesize = speech.synthesize
+    const { emotionCues, prepare, synthesize } = speech
     const { timeZone } = await readJson(
       request,
       z.object({ timeZone: z.optional(z.string().check(z.maxLength(100))) }),
@@ -551,27 +544,30 @@ const routes: Route[] = [
     const selected = stories.map(({ story }) => ({ title: story.title, slug: story.slug }))
     async function generate(signal: AbortSignal, emit: (event: AudioBriefingEvent) => void) {
       emit({ type: 'stage', stage: 'writing' })
-      let transcript: string
+      let recording: ReturnType<typeof prepare>
       try {
-        transcript = await ctx.inference.generation.writeAudioBriefing({
+        const script = await ctx.inference.generation.writeAudioBriefing({
           stories: stories.map(({ story }) => story),
           greeting: { name: users[0]?.name ?? '', date },
           style: preferences.audioBriefingStyle,
+          emotionCues,
           signal,
         })
+        recording = prepare(script, preferences.audioBriefingStyle)
       } catch (error) {
         console.error('[audio-prototype] script generation failed', error)
         throw new HttpError('unavailable', 'Could not write your briefing. Please try again.')
       }
       // The script is done before recording starts, so the player can show it while it records.
+      const { transcript, parts } = recording
       emit({ type: 'stage', stage: 'recording', transcript })
-      // One speech request per paragraph, so playback can start after the first one.
+      // Start playback as soon as the first speech request finishes.
       const recorded: Buffer[] = []
       let contentType = 'audio/wav'
       let audio: string
       try {
-        for (const [index, text] of speechParagraphs(transcript).entries()) {
-          const chunk = await synthesize(text, signal)
+        for (const [index, text] of parts.entries()) {
+          const chunk = await synthesize(text, signal, preferences.audioBriefingStyle)
           recorded.push(chunk.bytes)
           contentType = chunk.contentType
           emit({ type: 'audio', index, audio: chunk.bytes.toString('base64'), contentType })

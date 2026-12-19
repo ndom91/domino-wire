@@ -149,9 +149,12 @@ test('concurrent unfollow failures each show a notification', async ({ page }) =
   await expect(page.locator('.dn-toast')).toHaveCount(2)
 })
 
-test('audio briefing shows preparation and the returned transcript', async ({ page }) => {
+test('audio briefing plays both recordings in full and shows the transcript', async ({ page }) => {
   await signIn(page)
-  await page.goto('/briefing', { waitUntil: 'networkidle' })
+  const endpoint = '**/api/v1/briefing/audio-prototype?chunks=1'
+  const resumed = page.waitForResponse(endpoint)
+  await page.goto('/briefing')
+  await resumed
   const panel = page.locator('section[aria-labelledby="audio-briefing-title"]')
   const prepare = panel.getByRole('button', { name: 'Prepare audio briefing' })
   await expect(prepare).toBeEnabled()
@@ -172,25 +175,29 @@ test('audio briefing shows preparation and the returned transcript', async ({ pa
   wav.writeUInt16LE(16, 34)
   wav.write('data', 36)
   wav.writeUInt32LE(48000, 40)
-  await page.route('**/api/v1/briefing/audio-prototype', async (route) => {
+  await page.route(endpoint, async (route) => {
     await wait
     await route.fulfill({
       contentType: 'application/x-ndjson',
-      body:
-        [
-          { type: 'selected', stories: [{ title: 'A test story', slug: 'test-story' }] },
-          { type: 'stage', stage: 'writing' },
-          { type: 'stage', stage: 'recording' },
-          {
-            type: 'result',
-            audio: wav.toString('base64'),
-            contentType: 'audio/wav',
-            transcript: 'Hello from your briefing.',
-            stories: [{ title: 'A test story', slug: 'test-story' }],
-          },
-        ]
-          .map((event) => JSON.stringify(event))
-          .join('\n') + '\n',
+      body: [
+        { type: 'selected', stories: [{ title: 'A test story', slug: 'test-story' }] },
+        { type: 'stage', stage: 'writing' },
+        { type: 'stage', stage: 'recording' },
+        ...[0, 1].map((index) => ({
+          type: 'audio',
+          index,
+          audio: wav.toString('base64'),
+          contentType: 'audio/wav',
+        })),
+        {
+          type: 'result',
+          contentType: 'audio/wav',
+          transcript: 'Hello from your briefing.',
+          stories: [{ title: 'A test story', slug: 'test-story' }],
+        },
+      ]
+        .map((event) => `${JSON.stringify(event)}\n`)
+        .join(''),
     })
   })
   await prepare.click()
@@ -210,8 +217,15 @@ test('audio briefing shows preparation and the returned transcript', async ({ pa
   await expect(panel.getByRole('slider', { name: 'Seek audio briefing' })).toBeEnabled()
   await panel.getByRole('slider', { name: 'Seek audio briefing' }).focus()
   await page.keyboard.press('End')
-  await expect(panel.getByRole('slider', { name: 'Seek audio briefing' })).toHaveValue('1')
+  await expect(panel.getByRole('slider', { name: 'Seek audio briefing' })).toHaveValue('2')
   await page.keyboard.press('Home')
+  await expect(panel.getByRole('slider', { name: 'Seek audio briefing' })).toHaveValue('0')
+  const audio = panel.locator('audio')
+  const finished = await audio.evaluateHandle((player: HTMLAudioElement) => {
+    const ends: number[] = []
+    player.addEventListener('ended', () => ends.push(player.currentTime))
+    return ends
+  })
   await panel.getByRole('button', { name: 'Play briefing' }).click()
   await expect(panel.getByRole('button', { name: 'Pause briefing' })).toBeVisible()
   await panel.getByRole('button', { name: /Playback speed/ }).click()
@@ -220,6 +234,7 @@ test('audio briefing shows preparation and the returned transcript', async ({ pa
   await expect(panel.getByText('Hello from your briefing.')).toBeHidden()
   await expect(panel.getByRole('button', { name: /Playback speed 1.25/ })).toBeVisible()
   await expectNoHorizontalOverflow(page)
+  await expect.poll(() => finished.jsonValue()).toEqual([1, 1])
 })
 
 test('about and legal pages are public and linked from login and the footer', async ({ page }) => {

@@ -27,6 +27,7 @@ describe('audio briefing styles', () => {
       expect(result).toBe('A script.')
       const body = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))
       expect(body.messages[0].content).toContain('preserve attribution and uncertainty')
+      expect(body.messages[0].content).toContain('Do not include stage directions')
       expect(body.messages[0].content).toContain(
         style === 'radio'
           ? 'satirical commercial in the spirit of GTA radio'
@@ -38,6 +39,33 @@ describe('audio briefing styles', () => {
         expect(body.messages[0].content).not.toContain('Monster Trucks')
       }
       expect(body.messages[1].content).not.toContain('[1]')
+    },
+  )
+
+  it.each(['professional', 'radio'] as const)(
+    'limits the %s script to appropriate emotion cues when speech supports them',
+    async (style) => {
+      const fetcher = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(
+          Response.json({ choices: [{ message: { content: '[calm] Here is the news.' } }] }),
+        )
+      const generation = createLocalGeneration({
+        baseUrl: 'http://inference/v1',
+        generationModel: 'gemma',
+        embeddingModel: 'embedding',
+      })
+      await generation.writeAudioBriefing({
+        stories: [],
+        greeting: { name: '', date: 'October twenty-seventh' },
+        style,
+        emotionCues: true,
+        signal: new AbortController().signal,
+      })
+      const system = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body)).messages[0].content
+      expect(system).toContain('For sensitive news use only [calm] or [empathetic]')
+      expect(system.includes('[excited]')).toBe(style === 'radio')
+      expect(system).not.toContain('Do not include stage directions')
     },
   )
 

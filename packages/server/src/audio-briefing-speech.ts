@@ -1,3 +1,18 @@
+import type { AudioBriefingStyle } from '@dn/schemas'
+
+export const DRAMA_MODEL = 'drama-3'
+
+const delivery = {
+  professional: 'calm newsreader, clear articulation, measured pace',
+  radio: 'warm, conversational radio host, lively but unhurried',
+} satisfies Record<AudioBriefingStyle, string>
+
+function dramaInput(text: string, style: AudioBriefingStyle) {
+  // Only the speech service sees these cues. A request can contain several short paragraphs.
+  const spoken = text.replace(/\n\s*\n/g, ' [short pause] ')
+  return `<|speaker:0|> [${delivery[style]}] ${spoken}`
+}
+
 export async function synthesizeBriefing(
   text: string,
   endpoint: string,
@@ -5,15 +20,22 @@ export async function synthesizeBriefing(
   model: string,
   voice: string,
   signal: AbortSignal,
+  style: AudioBriefingStyle = 'professional',
 ) {
   if (!text.trim()) throw new Error('Audio script is empty')
+  // Drama 3 emits 2,048 samples per frame at 44.1 kHz. llama.cpp's default 512 frames
+  // cut off speech at 23.78 s and still return a valid WAV. Allow about 71 s per request.
+  const speech =
+    model === DRAMA_MODEL
+      ? { input: dramaInput(text, style), seed: 42, max_tokens: 1536 }
+      : { input: text }
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       ...(key ? { authorization: `Bearer ${key}` } : {}),
     },
-    body: JSON.stringify({ model, input: text, voice, response_format: 'wav' }),
+    body: JSON.stringify({ model, voice, response_format: 'wav', ...speech }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(180_000)]),
   })
   if (!response.ok) throw new Error(`Speech service returned ${response.status}`)

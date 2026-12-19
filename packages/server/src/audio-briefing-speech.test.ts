@@ -15,6 +15,69 @@ function wav() {
 }
 
 describe('audio briefing speech', () => {
+  it('splits Drama 3 at sentence boundaries and repeats the speaker tag and seed', async () => {
+    const provider = createSpeechProvider({
+      AUDIO_PROTOTYPE_TTS_URL: 'http://tts',
+      AUDIO_PROTOTYPE_TTS_MODEL: 'drama-3',
+    })
+    if (!provider) throw new Error('Missing speech provider')
+    const first = `Welcome.\n\n${'First story. '.repeat(39).trim()}`
+    const second = `Next, ${'more news '.repeat(20)}from home.`
+    const { transcript, parts } = provider.prepare(`${first} [confident] ${second}`, 'radio')
+    expect(transcript).toBe(`${first} ${second}`)
+    expect(parts).toEqual([first, `[confident] ${second}`])
+    const fetcher = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response(wav()))
+    try {
+      for (const part of parts)
+        await provider.synthesize(part, new AbortController().signal, 'radio')
+      const bodies = fetcher.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))
+      expect(bodies).toEqual(
+        parts.map((part) => ({
+          model: 'drama-3',
+          input: `<|speaker:0|> [warm, conversational radio host, lively but unhurried] ${part.replace('\n\n', ' [short pause] ')}`,
+          seed: 42,
+          max_tokens: 1536,
+          response_format: 'wav',
+          voice: 'af_heart',
+        })),
+      )
+    } finally {
+      fetcher.mockRestore()
+    }
+  })
+
+  it('bounds a single long sentence for Drama 3 and leaves Kokoro unchanged', () => {
+    const words = Array.from({ length: 205 }, (_, i) => `word${i}`)
+    const text = words.join(' ')
+    const split = (model: string) =>
+      createSpeechProvider({
+        AUDIO_PROTOTYPE_TTS_URL: 'http://tts',
+        AUDIO_PROTOTYPE_TTS_MODEL: model,
+      })?.prepare(text, 'professional').parts
+    expect(split('drama-3')).toEqual([
+      words.slice(0, 100).join(' '),
+      words.slice(100, 200).join(' '),
+      words.slice(200).join(' '),
+    ])
+    expect(split('kokoro')).toEqual([text])
+  })
+
+  it('only accepts approved emotions and keeps a cue at a word boundary with its sentence', () => {
+    const provider = createSpeechProvider({
+      AUDIO_PROTOTYPE_TTS_URL: 'http://tts',
+      AUDIO_PROTOTYPE_TTS_MODEL: 'drama-3',
+    })
+    const first = `${'News '.repeat(99)}today.`
+    const script = `[excited] ${first}[empathetic]Families received aid. [shouting] <|speaker:2|>Thanks.`
+    expect(provider?.prepare(script, 'professional')).toEqual({
+      transcript: `${first} Families received aid. Thanks.`,
+      parts: [first, '[empathetic] Families received aid. Thanks.'],
+    })
+    expect(() => provider?.prepare('[grateful]', 'radio')).toThrow('empty')
+  })
+
   it('sends the entire script once using Kokoro defaults without authentication', async () => {
     const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(wav()))
     try {
@@ -22,6 +85,7 @@ describe('audio briefing speech', () => {
       const result = await provider?.synthesize(
         'First sentence. Second sentence.',
         new AbortController().signal,
+        'radio',
       )
       expect(result?.bytes).toEqual(wav())
       expect(fetcher).toHaveBeenCalledTimes(1)
