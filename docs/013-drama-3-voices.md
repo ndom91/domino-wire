@@ -2,20 +2,20 @@
 
 Use one short reference recording per briefing style. Send the same recording and its exact transcript with every speech request for that style. This requires an encoder-capable Drama 3 projector on the inference host. Domino Wire also combines adjacent passages that fit its 100-word limit.
 
-## Install the presenters
+## Using the bundled presenters
 
-With `AUDIO_PROTOTYPE_TTS_MODEL=drama-3`, put the following files in `infra/compose/voices/` on the web host. Each style is optional.
+The repository includes two synthetic Drama 3 presenters in [infra/compose/voices](../infra/compose/voices/). With `AUDIO_PROTOTYPE_TTS_MODEL=drama-3` and an encoder-capable projector, Compose uses them automatically. No separate download is needed.
 
 | Style | Single-speaker PCM WAV | Verbatim transcript, UTF-8 |
 | --- | --- | --- |
 | Professional | `professional.wav` | `professional.txt` |
 | Radio Show | `radio.wav` | `radio.txt` |
 
-Use a clean generated or licensed clip without music, other speakers or listener data. Aim for 8–12 seconds. The transcript should include only the spoken words. The adapter rejects incomplete pairs, empty transcripts and recordings over 30 seconds.
+For a custom presenter, use a clean generated or licensed clip without music, other speakers or listener data. Aim for 8–12 seconds. The transcript should include only the spoken words. The adapter rejects incomplete pairs, empty transcripts and recordings over 30 seconds.
 
-Compose mounts this directory read-only into the web container at `/voices`. Recreate web on the first deploy. New briefings pick up file changes without a restart. Outside Compose, set `AUDIO_PROTOTYPE_TTS_REFERENCE_DIR` to the absolute directory path. The files are excluded from Git and Docker builds. Store a separate backup and check how the inference proxy handles request logs, since each request includes the clip and its transcript.
+Compose mounts the directory read-only into the web container at `/voices`. The clips stay outside the Docker image. For private replacements, mount a separate directory at `/voices` using a local Compose override. Outside Compose, set `AUDIO_PROTOTYPE_TTS_REFERENCE_DIR` to the absolute directory path. New briefings pick up file changes without a restart. Check how the inference proxy handles request logs, since each request includes the clip and its transcript.
 
-The provider reads the chosen pair once per briefing and sends `speaker_ref_b64` and `speaker_ref_text` instead of `voice` on every recording. Remove both files for a style to return to seed-only generation. Other speech models ignore these files.
+The provider reads the chosen pair once per briefing and sends `speaker_ref_b64` and `speaker_ref_text` instead of `voice` on every recording. If both files for a style are absent, the provider uses seed-only generation. Other speech models ignore these files.
 
 ## What the controls do
 
@@ -43,7 +43,7 @@ After the inference host update, the same endpoint accepted reference audio. Thr
 
 ## Inference host requirements
 
-If the endpoint returns HTTP 400 with “this model has no voice encoder”, check the following before installing the reference pairs.
+If the endpoint returns HTTP 400 with “this model has no voice encoder”, check the inference host configuration.
 
 1. Use a llama.cpp build containing the [Drama 3 voice cloning change](https://github.com/ggml-org/llama.cpp/commit/34ff2e047ce520b1d83bd274bf3ff0bfbc72a69b). Check the projector as well as the server. An older projector may contain only the decoder. The new converter writes `clip.has_audio_encoder` and uses the Fish S2 speaker encoder. The separate `clip.has_gen_audio_encoder` field alone is insufficient.
 2. If necessary, regenerate the projector from the [original checkpoint](https://huggingface.co/fishaudio/drama-3) including `codec.pth`, following the [conversion instructions](https://github.com/ggml-org/llama.cpp/blob/master/docs/multimodal/tts.md#drama-3). From a compatible llama.cpp checkout, run `python convert_hf_to_gguf.py path/to/drama-3 --mmproj --outtype bf16 --outfile mmproj-drama3.gguf`. Load that projector with the matching backbone.

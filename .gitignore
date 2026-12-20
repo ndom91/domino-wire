@@ -11,7 +11,12 @@ dist
 .env.local
 loombeat-*.json
 backups/
-infra/compose/voices/
+# Only the two generated presenter pairs belong in Git.
+infra/compose/voices/*
+!infra/compose/voices/professional.wav
+!infra/compose/voices/professional.txt
+!infra/compose/voices/radio.wav
+!infra/compose/voices/radio.txt
 infra/compose/certs/*.pem
 playwright-report
 test-results
