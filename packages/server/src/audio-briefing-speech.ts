@@ -4,7 +4,8 @@ export const DRAMA_MODEL = 'drama-3'
 
 const delivery = {
   professional: 'fast-paced news anchor, speaking quickly and clearly',
-  radio: 'warm, conversational radio host, lively but unhurried',
+  radio:
+    'deep, gravelly male baritone, booming American talk radio shock jock, rapid-fire bursts and dramatic pauses',
 } satisfies Record<AudioBriefingStyle, string>
 
 function dramaInput(text: string, style: AudioBriefingStyle) {
@@ -20,6 +21,8 @@ function dramaInput(text: string, style: AudioBriefingStyle) {
           .map((part) => (part.startsWith('[') ? part : `<fast>${part}</fast>`))
           .join(' ')
       : spoken
+          .replaceAll('[excited]', '[low, gravelly voice building to an outraged roar]')
+          .replaceAll('[confident]', '[deadpan]')
   return `<|speaker:0|> [${delivery[style]}] ${reading}`
 }
 

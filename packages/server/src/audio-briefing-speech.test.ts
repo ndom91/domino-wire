@@ -15,6 +15,23 @@ function wav() {
 }
 
 describe('audio briefing speech', () => {
+  it('records adjacent paragraphs together when they fit the 100 spoken word limit', () => {
+    const provider = createSpeechProvider({
+      AUDIO_PROTOTYPE_TTS_URL: 'http://tts',
+      AUDIO_PROTOTYPE_TTS_MODEL: 'drama-3',
+    })
+    // Each paragraph clears the usual 300-character grouping threshold on its own.
+    const paragraph = (word: string) => `${Array(50).fill(word).join(' ')}.`
+    const first = paragraph('morning')
+    const second = paragraph('afternoon')
+    const third = paragraph('evening')
+    const script = `${first}\n\n[curious] ${second}\n\n[calm] ${third}`
+    expect(provider?.prepare(script, 'professional')).toEqual({
+      transcript: `${first}\n\n${second}\n\n${third}`,
+      parts: [`${first}\n\n[curious] ${second}`, `[calm] ${third}`],
+    })
+  })
+
   it('speeds up professional speech while keeping pauses and emotions outside the fast tags', async () => {
     const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(wav()))
     try {
@@ -45,9 +62,12 @@ describe('audio briefing speech', () => {
     if (!provider) throw new Error('Missing speech provider')
     const first = `Welcome.\n\n${'First story. '.repeat(39).trim()}`
     const second = `Next, ${'more news '.repeat(20)}from home.`
-    const { transcript, parts } = provider.prepare(`${first} [confident] ${second}`, 'radio')
+    const { transcript, parts } = provider.prepare(
+      `[excited] ${first} [confident] ${second}`,
+      'radio',
+    )
     expect(transcript).toBe(`${first} ${second}`)
-    expect(parts).toEqual([first, `[confident] ${second}`])
+    expect(parts).toEqual([`[excited] ${first}`, `[confident] ${second}`])
     const fetcher = vi
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async () => new Response(wav()))
@@ -56,9 +76,12 @@ describe('audio briefing speech', () => {
         await provider.synthesize(part, new AbortController().signal, 'radio')
       const bodies = fetcher.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))
       expect(bodies).toEqual(
-        parts.map((part) => ({
+        [
+          `[low, gravelly voice building to an outraged roar] ${first.replace('\n\n', ' [short pause] ')}`,
+          `[deadpan] ${second}`,
+        ].map((part) => ({
           model: 'drama-3',
-          input: `<|speaker:0|> [warm, conversational radio host, lively but unhurried] ${part.replace('\n\n', ' [short pause] ')}`,
+          input: `<|speaker:0|> [deep, gravelly male baritone, booming American talk radio shock jock, rapid-fire bursts and dramatic pauses] ${part}`,
           seed: 42,
           max_tokens: 1536,
           response_format: 'wav',

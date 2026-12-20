@@ -14,6 +14,7 @@ Read in numbered order. 001–005 are the architecture agreed before building (2
 - `010-match-classifier-research.md`: deferred matching-classifier proposal, production arrival-timing findings, evaluation plan and unresolved training-rights gate
 - `011-small-model-match-benchmark.md`: completed small-model replacement and fallback benchmarks; quality, timing caveats and recommendation
 - `012-mammoth-decision-evaluation.md`: completed hosted Mammoth evaluation; relationship-gate pilot recommendation, matching trade-offs and safety/cost limitations
+- [013 — Drama 3 voice consistency](013-drama-3-voices.md) covers seed tests and the inference host changes needed for speaker references.
 - `domino-design-handoff.zip`: the visual design handoff ("Signal × Index")
 
 Current status, commands and configuration live in [`AGENTS.md`](../AGENTS.md).

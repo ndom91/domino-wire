@@ -34,10 +34,15 @@ describe('audio briefing styles', () => {
           : 'professional, light-hearted',
       )
       if (style === 'radio') {
+        expect(body.messages[0].content).toContain('American talk-radio shock jock')
+        expect(body.messages[0].content).toContain('escalating repetition')
+        expect(body.messages[0].content).toContain('without a comic setup')
+        expect(body.messages[0].content).toContain('unrelated to the reporting')
+        expect(body.messages[0].content).toContain('drop the act entirely for sensitive stories')
         expect(body.messages[0].content).toContain('Invent a different absurd business')
         expect(body.messages[0].content).toContain('without announcing that it is fictional')
         expect(body.messages[0].content).not.toContain('Monster Trucks')
-      }
+      } else expect(body.messages[0].content).not.toContain('shock jock')
       expect(body.messages[1].content).not.toContain('[1]')
     },
   )

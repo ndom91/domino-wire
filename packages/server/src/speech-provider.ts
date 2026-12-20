@@ -37,20 +37,36 @@ function prepareDrama(script: string, style: AudioBriefingStyle) {
     .trim()
   if (!transcript) throw new Error('Audio script is empty')
   index = 0
-  const parts = speechParagraphs(transcript)
-    .flatMap(splitDramaParagraph)
-    .map((part) =>
-      part.replace(/\S+/g, (word) => {
-        const cue = cues.get(index++)
-        return cue ? `[${cue}] ${word}` : word
-      }),
-    )
+  const parts = dramaRecordings(transcript).map((part) =>
+    part.replace(/\S+/g, (word) => {
+      const cue = cues.get(index++)
+      return cue ? `[${cue}] ${word}` : word
+    }),
+  )
   return { transcript, parts }
 }
 
 // Leave headroom within Drama 3's 71 seconds for pauses, numbers and a slower presenter.
 const MAX_DRAMA_WORDS = 100
 const sentences = new Intl.Segmenter('en', { granularity: 'sentence' })
+
+// A speaker number only identifies a voice within one request. Keep adjacent
+// passages in the same take whenever they fit, without cutting a sentence to fill it.
+function dramaRecordings(transcript: string): string[] {
+  const recordings: string[] = []
+  let words = 0
+  for (const part of speechParagraphs(transcript).flatMap(splitDramaParagraph)) {
+    const count = part.split(/\s+/).length
+    if (words && words + count <= MAX_DRAMA_WORDS) {
+      recordings[recordings.length - 1] += `\n\n${part}`
+      words += count
+    } else {
+      recordings.push(part)
+      words = count
+    }
+  }
+  return recordings
+}
 
 function splitDramaParagraph(paragraph: string): string[] {
   if (paragraph.split(/\s+/).length <= MAX_DRAMA_WORDS) return [paragraph]
