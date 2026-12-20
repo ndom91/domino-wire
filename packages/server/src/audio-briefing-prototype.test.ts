@@ -70,6 +70,10 @@ describe('audio briefing styles', () => {
       const system = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body)).messages[0].content
       expect(system).toContain('For sensitive news use only [calm] or [empathetic]')
       expect(system.includes('[excited]')).toBe(style === 'radio')
+      if (style === 'radio') {
+        expect(system).toContain('Leave ordinary news untagged')
+        expect(system).not.toContain('Begin each news item with [calm]')
+      } else expect(system).toContain('Use [calm] for straight reporting')
       expect(system).not.toContain('Do not include stage directions')
     },
   )

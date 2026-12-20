@@ -11,6 +11,7 @@ dist
 .env.local
 loombeat-*.json
 backups/
+infra/compose/voices/
 infra/compose/certs/*.pem
 playwright-report
 test-results

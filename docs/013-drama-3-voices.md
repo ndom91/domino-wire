@@ -1,6 +1,21 @@
 # Keeping a Drama 3 presenter across recordings
 
-Use one short reference recording per briefing style. Send the same recording and its exact transcript with every speech request for that style. This requires an encoder-capable Drama 3 projector on the inference host. Until then, Domino Wire combines adjacent passages that fit its 100-word limit.
+Use one short reference recording per briefing style. Send the same recording and its exact transcript with every speech request for that style. This requires an encoder-capable Drama 3 projector on the inference host. Domino Wire also combines adjacent passages that fit its 100-word limit.
+
+## Install the presenters
+
+With `AUDIO_PROTOTYPE_TTS_MODEL=drama-3`, put the following files in `infra/compose/voices/` on the web host. Each style is optional.
+
+| Style | Single-speaker PCM WAV | Verbatim transcript, UTF-8 |
+| --- | --- | --- |
+| Professional | `professional.wav` | `professional.txt` |
+| Radio Show | `radio.wav` | `radio.txt` |
+
+Use a clean generated or licensed clip without music, other speakers or listener data. Aim for 8–12 seconds. The transcript should include only the spoken words. The adapter rejects incomplete pairs, empty transcripts and recordings over 30 seconds.
+
+Compose mounts this directory read-only into the web container at `/voices`. Recreate web on the first deploy. New briefings pick up file changes without a restart. Outside Compose, set `AUDIO_PROTOTYPE_TTS_REFERENCE_DIR` to the absolute directory path. The files are excluded from Git and Docker builds. Store a separate backup and check how the inference proxy handles request logs, since each request includes the clip and its transcript.
+
+The provider reads the chosen pair once per briefing and sends `speaker_ref_b64` and `speaker_ref_text` instead of `voice` on every recording. Remove both files for a style to return to seed-only generation. Other speech models ignore these files.
 
 ## What the controls do
 
@@ -22,11 +37,14 @@ Three short English passages about a bridge, a library and a comet used the same
 
 This small sample supports combining passages. It does not establish a best seed or a threshold for matching speakers. Larger requests also delay playback, and the 1,536-frame budget allows about 71 seconds. Keep the existing limit to reduce the risk of clipping.
 
-## Enabling reference audio
+## Local endpoint retest, 20 December 2026
 
-The live endpoint returned HTTP 400 with “this model has no voice encoder” when sent a generated WAV and its transcript. Sending references to that deployment would break synthesis. Domino Wire does not send them yet.
+After the inference host update, the same endpoint accepted reference audio. Three separate Radio Show requests about library hours, a comet and weekend trains used seed 42 and identical directions in both runs. Pairwise speaker similarity ranged from 0.46 to 0.61 without a reference and 0.885 to 0.910 with a fixed 7.7-second reference. Transcribing the results showed no repetition of the reference. This small test does not guarantee identity across different performances.
+
+## Inference host requirements
+
+If the endpoint returns HTTP 400 with “this model has no voice encoder”, check the following before installing the reference pairs.
 
 1. Use a llama.cpp build containing the [Drama 3 voice cloning change](https://github.com/ggml-org/llama.cpp/commit/34ff2e047ce520b1d83bd274bf3ff0bfbc72a69b). Check the projector as well as the server. An older projector may contain only the decoder. The new converter writes `clip.has_audio_encoder` and uses the Fish S2 speaker encoder. The separate `clip.has_gen_audio_encoder` field alone is insufficient.
 2. If necessary, regenerate the projector from the [original checkpoint](https://huggingface.co/fishaudio/drama-3) including `codec.pth`, following the [conversion instructions](https://github.com/ggml-org/llama.cpp/blob/master/docs/multimodal/tts.md#drama-3). From a compatible llama.cpp checkout, run `python convert_hf_to_gguf.py path/to/drama-3 --mmproj --outtype bf16 --outfile mmproj-drama3.gguf`. Load that projector with the matching backbone.
-3. Test the existing `/v1/audio/speech` route with a clean, single-speaker WAV and its verbatim transcript. Add `speaker_ref_b64` (base64 WAV bytes without a data URL prefix) and `speaker_ref_text` to the JSON request. Omit `voice`. Use a generated or licensed presenter clip without music, other speakers or reader data. The encoder uses at most the first 30 seconds. Start with about 8–12 seconds.
-4. Repeat the three-passage test before wiring the references into the provider. Check the speaker, missing words, accidental repetition of the reference, and time to first audio. Use a separate fixed clip for each style. Keep the original reference for every paragraph so imperfections do not accumulate.
+3. Test the existing `/v1/audio/speech` route with a short WAV and its transcript. Send the WAV as raw base64 without a data URL prefix in `speaker_ref_b64`, include `speaker_ref_text` and omit `voice`. Check the speaker, missing words, accidental repetition of the reference and time to first audio across several requests.

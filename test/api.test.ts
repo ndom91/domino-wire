@@ -1144,12 +1144,14 @@ describe('Briefing', () => {
     }
   })
 
-  it('records one paragraph at a time and streams each chunk with ?chunks=1', async () => {
+  it.each(['kokoro', 'drama-3'])('streams each %s recording with ?chunks=1', async (model) => {
     await h.ctx.pool.query(
       `update story set last_updated_at = now() where published_at is not null`,
     )
     clearCache()
     vi.stubEnv('AUDIO_PROTOTYPE_TTS_URL', 'http://speech.test')
+    vi.stubEnv('AUDIO_PROTOTYPE_TTS_MODEL', model)
+    const radio = model === 'drama-3'
     const paragraph = (word: string) => `${word} `.repeat(80).trim()
     const script = `Hi there.\n\n${paragraph('one')}\n\n${paragraph('two')}`
     const writer = vi
@@ -1166,6 +1168,7 @@ describe('Briefing', () => {
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async () => new Response(Buffer.from(wav)))
     try {
+      if (radio) await post('/api/v1/me/preferences', { audioBriefingStyle: 'radio' })
       const response = await call('/api/v1/briefing/audio-prototype?chunks=1', {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/x-ndjson' },
@@ -1185,8 +1188,16 @@ describe('Briefing', () => {
       ])
       // The one-line greeting joins the first story instead of being its own request.
       const inputs = fetcher.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).input)
-      expect(writer.mock.calls[0]?.[0].emotionCues).toBe(false)
-      expect(inputs).toEqual([`Hi there.\n\n${paragraph('one')}`, paragraph('two')])
+      expect(writer.mock.calls[0]?.[0].emotionCues).toBe(radio)
+      if (radio) {
+        expect(writer.mock.calls[0]?.[0].style).toBe('radio')
+        expect(inputs).toHaveLength(2)
+        for (const input of inputs) {
+          expect(input).toMatch(/^<\|speaker:0\|> \[[^\]]*talk radio shock jock/)
+          expect(input).not.toContain('<fast>')
+        }
+        expect(inputs[1]).toContain(paragraph('two'))
+      } else expect(inputs).toEqual([`Hi there.\n\n${paragraph('one')}`, paragraph('two')])
       expect(events.slice(3, 5).map((event) => event.index)).toEqual([0, 1])
       expect(events[3].audio).toBe(wav.toString('base64'))
       expect(events[5]).not.toHaveProperty('audio')
@@ -1205,6 +1216,7 @@ describe('Briefing', () => {
       writer.mockRestore()
       fetcher.mockRestore()
       vi.unstubAllEnvs()
+      if (radio) await post('/api/v1/me/preferences', { audioBriefingStyle: 'professional' })
     }
   })
 

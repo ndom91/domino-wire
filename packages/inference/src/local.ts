@@ -229,13 +229,17 @@ export function createLocalGeneration(config: LocalConfig): GenerationProvider {
   return {
     modelId: config.generationModel,
     async writeAudioBriefing({ stories, greeting, style, emotionCues, signal }) {
+      const cueGuide =
+        style === 'radio'
+          ? 'Keep the energetic host delivery by default throughout the show. Leave ordinary news untagged. Reserve [calm] and [empathetic] for sensitive reporting. Use [curious] for a discovery and [grateful] for the sign-off. For light banter and invented commercials only, use [excited] for mock outrage and [confident] for a deadpan punchline. Only add a cue when the delivery changes.'
+          : 'Use [calm] for straight reporting, [empathetic] for human impact, [curious] for a discovery and [grateful] for the sign-off.'
       const directions = emotionCues
-        ? `Use a few delivery cues in square brackets, immediately before the sentence they apply to. Use [calm] for straight reporting, [empathetic] for human impact, [curious] for a discovery and [grateful] for the sign-off. For sensitive news use only [calm] or [empathetic], even after a joke. ${style === 'radio' ? 'For light banter and invented commercials only, use [excited] for mock outrage and [confident] for a deadpan punchline. Begin each news item with [calm] or [empathetic]. ' : ''}Use at most one cue per sentence. No other directions, speaker tags, sound effects or markup.`
+        ? `Use a few delivery cues in square brackets, immediately before the sentence they apply to. ${cueGuide} For sensitive news use only [calm] or [empathetic], even after a joke. Use at most one cue per sentence. No other directions, speaker tags, sound effects or markup.`
         : 'Do not include stage directions.'
       const presenter =
         style === 'radio'
           ? [
-              'Write for a larger-than-life American talk-radio shock jock with a booming, gravelly voice. Talk straight to one listener. Use punchy fragments, pointed rhetorical questions and escalating repetition, then land a deadpan punchline.',
+              'Write for a larger-than-life American talk-radio shock jock with a booming, gravelly voice. Talk straight to one listener. Keep that voice in every story, including later items. Give ordinary news a punchy rhythm with short sentences and sharp transitions. In banter, use pointed rhetorical questions and escalating repetition, then land a deadpan punchline.',
               'Report each news item first, directly and accurately, without a comic setup. Use only facts in the summaries. Never exaggerate events or invent details, motives, threats or reactions for effect. For harm, displacement, disasters, illness, violence or loss, drop the act entirely for sensitive stories and their transitions. Give only the facts with empathy. No jokes about victims, relief work or responders.',
               'Put the showmanship in separate banter about everyday annoyances unrelated to the reporting, and in the ad read. Build up mock outrage over something trivial. Include an occasional satirical commercial in the spirit of GTA radio. Invent a different absurd business, product, and premise each time. Vary the pitch and avoid recurring names or catchphrases. Play the commercial straight without announcing that it is fictional. Do not use real businesses or imply a real sponsorship, and keep commercials distinct from news.',
             ].join(' ')

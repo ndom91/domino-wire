@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { synthesizeBriefing } from './audio-briefing-speech.ts'
 import { createSpeechProvider } from './speech-provider.ts'
@@ -9,12 +12,90 @@ function wav() {
   result.write('WAVEfmt ', 8)
   result.writeUInt32LE(16, 16)
   result.writeUInt16LE(1, 20)
+  result.writeUInt32LE(16000, 28)
   result.write('data', 36)
   result.writeUInt32LE(2, 40)
   return result
 }
 
 describe('audio briefing speech', () => {
+  it('reuses the original reference across requests and selects it by style', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'briefing-'))
+    const fetcher = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response(wav()))
+    try {
+      const radio = wav()
+      const professional = wav()
+      professional.writeUInt16LE(42, 44)
+      for (const [style, audio] of Object.entries({ radio, professional })) {
+        await writeFile(join(directory, `${style}.wav`), audio)
+        await writeFile(join(directory, `${style}.txt`), `A ${style} reference.\n`)
+      }
+      const provider = createSpeechProvider({
+        AUDIO_PROTOTYPE_TTS_URL: 'http://tts',
+        AUDIO_PROTOTYPE_TTS_MODEL: 'drama-3',
+        AUDIO_PROTOTYPE_TTS_REFERENCE_DIR: directory,
+      })
+      if (!provider) throw new Error('Missing speech provider')
+      const { signal } = new AbortController()
+      await provider.synthesize('Welcome.', signal, 'radio')
+      await rm(join(directory, 'radio.wav'))
+      await provider.synthesize('More news.', signal, 'radio')
+      await provider.synthesize('Good morning.', signal, 'professional')
+      const bodies = fetcher.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))
+      expect(bodies.map((body) => body.speaker_ref_b64)).toEqual(
+        [radio, radio, professional].map((audio) => audio.toString('base64')),
+      )
+      expect(bodies.map((body) => body.speaker_ref_text)).toEqual([
+        'A radio reference.',
+        'A radio reference.',
+        'A professional reference.',
+      ])
+      for (const body of bodies) {
+        expect(body).not.toHaveProperty('voice')
+        expect(body.input).not.toContain('reference')
+      }
+    } finally {
+      fetcher.mockRestore()
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
+  it('allows missing styles but rejects an incomplete reference before sending it', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'briefing-'))
+    const fetcher = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response(wav()))
+    try {
+      await writeFile(join(directory, 'radio.wav'), wav())
+      const env = {
+        AUDIO_PROTOTYPE_TTS_URL: 'http://tts',
+        AUDIO_PROTOTYPE_TTS_MODEL: 'drama-3',
+        AUDIO_PROTOTYPE_TTS_REFERENCE_DIR: directory,
+      }
+      const provider = createSpeechProvider(env)
+      if (!provider) throw new Error('Missing speech provider')
+      const { signal } = new AbortController()
+      await expect(provider.synthesize('Hi.', signal, 'radio')).rejects.toThrow('radio.txt')
+      await provider.synthesize('Hello.', signal, 'professional')
+      await createSpeechProvider({ ...env, AUDIO_PROTOTYPE_TTS_MODEL: 'kokoro' })?.synthesize(
+        'Hi.',
+        signal,
+        'radio',
+      )
+      expect(fetcher).toHaveBeenCalledTimes(2)
+      for (const [, init] of fetcher.mock.calls) {
+        const body = JSON.parse(String(init?.body))
+        expect(body.voice).toBe('af_heart')
+        expect(body).not.toHaveProperty('speaker_ref_b64')
+      }
+    } finally {
+      fetcher.mockRestore()
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
   it('records adjacent paragraphs together when they fit the 100 spoken word limit', () => {
     const provider = createSpeechProvider({
       AUDIO_PROTOTYPE_TTS_URL: 'http://tts',
@@ -60,7 +141,8 @@ describe('audio briefing speech', () => {
       AUDIO_PROTOTYPE_TTS_MODEL: 'drama-3',
     })
     if (!provider) throw new Error('Missing speech provider')
-    const first = `Welcome.\n\n${'First story. '.repeat(39).trim()}`
+    const story = 'First story. '.repeat(39).trim()
+    const first = `Welcome.\n\n${story}`
     const second = `Next, ${'more news '.repeat(20)}from home.`
     const { transcript, parts } = provider.prepare(
       `[excited] ${first} [confident] ${second}`,
@@ -75,13 +157,14 @@ describe('audio briefing speech', () => {
       for (const part of parts)
         await provider.synthesize(part, new AbortController().signal, 'radio')
       const bodies = fetcher.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))
+      const host = 'deep, gravelly male baritone, American talk radio shock jock'
       expect(bodies).toEqual(
         [
-          `[low, gravelly voice building to an outraged roar] ${first.replace('\n\n', ' [short pause] ')}`,
-          `[deadpan] ${second}`,
+          `[${host}, building to an outraged roar] Welcome. [short pause] [${host}, booming, rapid-fire bursts and dramatic pauses] ${story}`,
+          `[${host}, dry, deadpan punchline] ${second}`,
         ].map((part) => ({
           model: 'drama-3',
-          input: `<|speaker:0|> [deep, gravelly male baritone, booming American talk radio shock jock, rapid-fire bursts and dramatic pauses] ${part}`,
+          input: `<|speaker:0|> ${part}`,
           seed: 42,
           max_tokens: 1536,
           response_format: 'wav',

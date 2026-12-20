@@ -2,36 +2,52 @@ import type { AudioBriefingStyle } from '@dn/schemas'
 
 export const DRAMA_MODEL = 'drama-3'
 
-const delivery = {
-  professional: 'fast-paced news anchor, speaking quickly and clearly',
-  radio:
-    'deep, gravelly male baritone, booming American talk radio shock jock, rapid-fire bursts and dramatic pauses',
-} satisfies Record<AudioBriefingStyle, string>
+const radioHost = 'deep, gravelly male baritone, American talk radio shock jock'
+const radioDelivery = 'booming, rapid-fire bursts and dramatic pauses'
+const radioCues = new Map([
+  ['calm', 'calm, measured reporting'],
+  ['empathetic', 'gentle, empathetic reporting'],
+  ['curious', 'animated, intensely curious'],
+  ['grateful', 'warm, grateful sign-off'],
+  ['excited', 'building to an outraged roar'],
+  ['confident', 'dry, deadpan punchline'],
+])
+
+// Give Drama 3 one direction for the words that follow. A standalone emotion
+// immediately after the host direction can pull the delivery away from the show.
+function radioParagraph(paragraph: string) {
+  const directed = paragraph.replace(
+    /\[(\w+)\]/g,
+    (_, cue: string) => `[${radioHost}, ${radioCues.get(cue) ?? radioDelivery}]`,
+  )
+  return directed.startsWith('[') ? directed : `[${radioHost}, ${radioDelivery}] ${directed}`
+}
 
 function dramaInput(text: string, style: AudioBriefingStyle) {
   // Only the speech service sees these cues. A request can contain several short paragraphs.
-  const spoken = text.replace(/\n\s*\n/g, ' [short pause] ')
+  const paragraphs = text.split(/\n\s*\n/)
+  if (style === 'radio') {
+    return `<|speaker:0|> ${paragraphs.map(radioParagraph).join(' [short pause] ')}`
+  }
   // Drama 3 has no numeric speed control. Reapply the pace after each emotion or pause.
-  const reading =
-    style === 'professional'
-      ? spoken
-          .split(/(\[[^\]]+\])/)
-          .map((part) => part.trim())
-          .filter(Boolean)
-          .map((part) => (part.startsWith('[') ? part : `<fast>${part}</fast>`))
-          .join(' ')
-      : spoken
-          .replaceAll('[excited]', '[low, gravelly voice building to an outraged roar]')
-          .replaceAll('[confident]', '[deadpan]')
-  return `<|speaker:0|> [${delivery[style]}] ${reading}`
+  const reading = paragraphs
+    .join(' [short pause] ')
+    .split(/(\[[^\]]+\])/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => (part.startsWith('[') ? part : `<fast>${part}</fast>`))
+    .join(' ')
+  return `<|speaker:0|> [fast-paced news anchor, speaking quickly and clearly] ${reading}`
 }
+
+export type SpeakerReference = { speaker_ref_b64: string; speaker_ref_text: string }
 
 export async function synthesizeBriefing(
   text: string,
   endpoint: string,
   key: string | undefined,
   model: string,
-  voice: string,
+  voice: string | SpeakerReference,
   signal: AbortSignal,
   style: AudioBriefingStyle = 'professional',
 ) {
@@ -42,13 +58,14 @@ export async function synthesizeBriefing(
     model === DRAMA_MODEL
       ? { input: dramaInput(text, style), seed: 42, max_tokens: 1536 }
       : { input: text }
+  const speaker = typeof voice === 'string' ? { voice } : voice
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       ...(key ? { authorization: `Bearer ${key}` } : {}),
     },
-    body: JSON.stringify({ model, voice, response_format: 'wav', ...speech }),
+    body: JSON.stringify({ model, ...speaker, response_format: 'wav', ...speech }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(180_000)]),
   })
   if (!response.ok) throw new Error(`Speech service returned ${response.status}`)

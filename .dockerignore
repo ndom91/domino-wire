@@ -26,6 +26,7 @@ playroom/**
 fixtures/match-eval/cache
 fixtures/match-eval/*.review.html
 fixtures/decision-eval/results
+infra/compose/voices/
 infra/compose/certs
 playroom/dist
 test-results

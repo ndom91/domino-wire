@@ -1,6 +1,8 @@
-import { speechParagraphs } from '@dn/domain'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { speechParagraphs, wavDuration } from '@dn/domain'
 import type { AudioBriefingStyle } from '@dn/schemas'
-import { DRAMA_MODEL, synthesizeBriefing } from './audio-briefing-speech.ts'
+import { DRAMA_MODEL, type SpeakerReference, synthesizeBriefing } from './audio-briefing-speech.ts'
 
 // A provider owns its transport, audio format and any chunking requirements.
 export interface SpeechProvider {
@@ -93,21 +95,54 @@ function splitDramaParagraph(paragraph: string): string[] {
   return parts
 }
 
+async function optionalFile(path: string) {
+  try {
+    return await readFile(path)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw error
+  }
+}
+
+async function readReference(directory: string, style: AudioBriefingStyle) {
+  const [wav, text] = await Promise.all([
+    optionalFile(join(directory, `${style}.wav`)),
+    optionalFile(join(directory, `${style}.txt`)),
+  ])
+  if (!wav && !text) return undefined
+  const transcript = text?.toString('utf8').trim()
+  if (!wav || !transcript) throw new Error(`Expected both ${style}.wav and a nonempty ${style}.txt`)
+  // Drama 3 truncates longer clips, leaving the transcript out of sync.
+  const seconds = wavDuration(wav)
+  if (seconds <= 0 || seconds > 30)
+    throw new Error(`${style}.wav must contain audio and be at most 30 seconds long`)
+  return { speaker_ref_b64: wav.toString('base64'), speaker_ref_text: transcript }
+}
+
 export function createSpeechProvider(env: NodeJS.ProcessEnv = process.env): SpeechProvider | null {
   const endpoint = env.AUDIO_PROTOTYPE_TTS_URL
   const key = env.AUDIO_PROTOTYPE_TTS_API_KEY
   if (!endpoint) return null
   const model = env.AUDIO_PROTOTYPE_TTS_MODEL || 'kokoro'
   const voice = env.AUDIO_PROTOTYPE_TTS_VOICE || 'af_heart'
+  const directory = model === DRAMA_MODEL && env.AUDIO_PROTOTYPE_TTS_REFERENCE_DIR
+  // Each briefing gets a fresh provider. Keep the same clip even if files change mid-show.
+  const references = new Map<AudioBriefingStyle, SpeakerReference | undefined>()
   return {
     emotionCues: model === DRAMA_MODEL,
     prepare:
       model === DRAMA_MODEL
         ? prepareDrama
         : (transcript) => ({ transcript, parts: speechParagraphs(transcript) }),
-    synthesize: async (text, signal, style) => ({
-      bytes: await synthesizeBriefing(text, endpoint, key, model, voice, signal, style),
-      contentType: 'audio/wav',
-    }),
+    async synthesize(text, signal, style) {
+      if (directory && !references.has(style)) {
+        references.set(style, await readReference(directory, style))
+      }
+      const speaker = references.get(style) ?? voice
+      return {
+        bytes: await synthesizeBriefing(text, endpoint, key, model, speaker, signal, style),
+        contentType: 'audio/wav',
+      }
+    },
   }
 }

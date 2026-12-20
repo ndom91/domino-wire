@@ -70,10 +70,14 @@ services:
   web:
     <<: *app
     command: ["node", "apps/web/server.mjs"]
+    volumes:
+      - ./certs:/certs:ro
+      - ./voices:/voices:ro
     environment:
       DATABASE_URL: postgres://dn:dn@postgres:5432/dn
       TYPESENSE_URL: http://typesense:8108
       PORT: "4000"
+      AUDIO_PROTOTYPE_TTS_REFERENCE_DIR: /voices
     ports:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-4000}:4000"
     # node:slim has no curl or wget, so probe with Node's fetch.
