@@ -16,7 +16,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "5.3.0"
+    "@fontsource-variable/archivo": "5.3.1"
   },
   "devDependencies": {
     "tailwindcss": "4.3.5"
