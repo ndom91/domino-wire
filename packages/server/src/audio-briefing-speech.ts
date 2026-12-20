@@ -37,7 +37,7 @@ function dramaInput(text: string, style: AudioBriefingStyle) {
     .filter(Boolean)
     .map((part) => (part.startsWith('[') ? part : `<fast>${part}</fast>`))
     .join(' ')
-  return `<|speaker:0|> [fast-paced news anchor, speaking quickly and clearly] ${reading}`
+  return `<|speaker:0|> [composed news anchor, understated and matter-of-fact, speaking briskly and clearly with a steady pitch] ${reading}`
 }
 
 export type SpeakerReference = { speaker_ref_b64: string; speaker_ref_text: string }

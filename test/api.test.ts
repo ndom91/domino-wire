@@ -1117,7 +1117,7 @@ describe('Briefing', () => {
       expect(events.map((event) => event.type)).toEqual(['selected', 'stage', 'stage', 'result'])
       expect(events.slice(1, 3).map((event) => event.stage)).toEqual(['writing', 'recording'])
       expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body)).input).toBe(
-        '<|speaker:0|> [fast-paced news anchor, speaking quickly and clearly] [calm] <fast>A spoken script.</fast>',
+        '<|speaker:0|> [composed news anchor, understated and matter-of-fact, speaking briskly and clearly with a steady pitch] [calm] <fast>A spoken script.</fast>',
       )
       expect(events[2].transcript).toBe('A spoken script.')
       expect(events[3]).toMatchObject({

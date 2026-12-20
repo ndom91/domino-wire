@@ -31,7 +31,7 @@ describe('audio briefing styles', () => {
       expect(body.messages[0].content).toContain(
         style === 'radio'
           ? 'satirical commercial in the spirit of GTA radio'
-          : 'professional, light-hearted',
+          : 'brisk and understated',
       )
       if (style === 'radio') {
         expect(body.messages[0].content).toContain('American talk-radio shock jock')
@@ -42,7 +42,11 @@ describe('audio briefing styles', () => {
         expect(body.messages[0].content).toContain('Invent a different absurd business')
         expect(body.messages[0].content).toContain('without announcing that it is fictional')
         expect(body.messages[0].content).not.toContain('Monster Trucks')
-      } else expect(body.messages[0].content).not.toContain('shock jock')
+        expect(body.messages[1].content).toContain('Hey Nico')
+      } else {
+        expect(body.messages[0].content).not.toContain('shock jock')
+        expect(body.messages[1].content).toContain('Hello, Nico.')
+      }
       expect(body.messages[1].content).not.toContain('[1]')
     },
   )
@@ -73,7 +77,11 @@ describe('audio briefing styles', () => {
       if (style === 'radio') {
         expect(system).toContain('Leave ordinary news untagged')
         expect(system).not.toContain('Begin each news item with [calm]')
-      } else expect(system).toContain('Use [calm] for straight reporting')
+      } else {
+        expect(system).toContain('Leave routine news, the greeting and the sign-off untagged')
+        expect(system).not.toContain('[curious]')
+        expect(system).not.toContain('[grateful]')
+      }
       expect(system).not.toContain('Do not include stage directions')
     },
   )

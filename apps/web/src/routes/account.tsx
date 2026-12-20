@@ -168,7 +168,7 @@ function AudioStyleSection() {
             {
               value: 'professional',
               label: 'Professional',
-              description: 'A clear, light-hearted news broadcast.',
+              description: 'A brisk, understated news briefing.',
             },
             {
               value: 'radio',
