@@ -21,7 +21,7 @@ export function FeedsSection({ feeds }: { feeds: OpsStatus['feeds'] }) {
         {plural(feeds.length, 'feed')}
         {errors ? ` · ${errors} failing` : ' · all polling fine'}
       </p>
-      <Table head={['Publisher', 'Status', 'Last polled', 'Articles']}>
+      <Table label="Feeds table" head={['Publisher', 'Status', 'Last polled', 'Articles']}>
         {shown.map((f) => (
           <tr key={f.id}>
             <Td>

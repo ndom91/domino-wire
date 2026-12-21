@@ -72,7 +72,7 @@
   --dn-accent-shade: #c23a12;
 
   /* ── Status (real states only) ────────────────────────── */
-  --dn-success: #1f7a3e;
+  --dn-success: #1c7039; /* 5.1:1 on its own subtle fill (badges) */
   --dn-success-subtle: #dcefe2;
   --dn-warning: #8a5200;
   --dn-warning-subtle: #f6e7cc;
@@ -183,13 +183,19 @@
 
   /* ── Layout ───────────────────────────────────────────── */
   --dn-page-max: 90rem; /* 1440 incl. gutters */
-  --dn-gutter: clamp(1rem, 3.4vw, 3rem); /* 16 → 48 */
+  /* 16 → 48; wider beside a notch in landscape (viewport-fit=cover runs under it). */
+  --dn-gutter: max(
+    clamp(1rem, 3.4vw, 3rem),
+    env(safe-area-inset-left, 0px),
+    env(safe-area-inset-right, 0px)
+  );
   --dn-grid-gap: clamp(1rem, 2.2vw, 2rem); /* column gap 16 → 32 */
   --dn-reading-max: 40rem;
   --dn-strip-height: 2.25rem; /* 36 */
   --dn-story-bar-height: 2rem; /* 32 */
   --dn-tap-min: 2.75rem; /* 44 */
   --dn-safe-top: env(safe-area-inset-top, 0px);
+  --dn-safe-right: env(safe-area-inset-right, 0px);
   --dn-safe-bottom: env(safe-area-inset-bottom, 0px);
 
   /* ── Lines and shape ──────────────────────────────────── */

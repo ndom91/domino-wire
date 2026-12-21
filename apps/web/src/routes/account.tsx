@@ -26,6 +26,7 @@ import { type FormEvent, type ReactNode, useState } from 'react'
 import { z } from 'zod/mini'
 import { DiscardGuard } from '../components/discard-guard.tsx'
 import { FeedPicks } from '../components/feed-picks.tsx'
+import { LoadError } from '../components/load-error.tsx'
 import { Page, PageTitle } from '../components/page.tsx'
 import { ReadingHistoryToggle } from '../components/reading-history.tsx'
 import { api, queries } from '../lib/api.ts'
@@ -91,10 +92,7 @@ function AccountPage() {
 
   return (
     <Page>
-      <PageTitle>Account</PageTitle>
-      <div className="mb-10 flex justify-end">
-        <SignOutButton />
-      </div>
+      <PageTitle meta={<SignOutButton />}>Account</PageTitle>
 
       <Tabs
         aria-label="Account settings"
@@ -305,7 +303,7 @@ function PasskeysSection() {
     <SettingsRow
       id="passkeys"
       title="Passkeys"
-      description="Sign in with your device's screen lock or a security key instead of a password. Your password keeps working."
+      description="Sign in with your device’s screen lock or a security key instead of a password. Your password keeps working."
     >
       {passkeys.isPending ? null : passkeys.isError ? (
         <Notice tone="error" title="Passkeys could not be loaded">
@@ -676,14 +674,18 @@ function FollowingSection() {
       title="Following"
       description="Stories from narratives and publishers you follow rank higher in Briefing."
     >
-      <ShowMoreList
-        id="following-list"
-        noun="followed items"
-        empty="Nothing yet. Use Follow on a narrative or publisher page."
-        rows={items.map((item) => (
-          <UnfollowRow key={`${item.targetType}-${item.id}`} item={item} />
-        ))}
-      />
+      {!follows.data ? (
+        <LoadError title="Your follows could not be loaded" query={follows} />
+      ) : (
+        <ShowMoreList
+          id="following-list"
+          noun="followed items"
+          empty="Nothing yet. Use Follow on a narrative or publisher page."
+          rows={items.map((item) => (
+            <UnfollowRow key={`${item.targetType}-${item.id}`} item={item} />
+          ))}
+        />
+      )}
     </SettingsRow>
   )
 }
@@ -735,14 +737,18 @@ function MutedPublishersSection() {
       title="Muted publishers"
       description="Muted publishers do not shape your Briefing. A story still appears when other publishers report it."
     >
-      <ShowMoreList
-        id="muted-publishers-list"
-        noun="muted publishers"
-        empty="No muted publishers."
-        rows={(muted.data?.items ?? []).map((publisher) => (
-          <UnmuteRow key={publisher.id} publisher={publisher} />
-        ))}
-      />
+      {!muted.data ? (
+        <LoadError title="Your muted publishers could not be loaded" query={muted} />
+      ) : (
+        <ShowMoreList
+          id="muted-publishers-list"
+          noun="muted publishers"
+          empty="No muted publishers."
+          rows={(muted.data?.items ?? []).map((publisher) => (
+            <UnmuteRow key={publisher.id} publisher={publisher} />
+          ))}
+        />
+      )}
     </SettingsRow>
   )
 }
@@ -841,7 +847,9 @@ function LearnedSignals() {
       title="Learned from your feedback"
       description="Your thumbs up and down on Briefing nudge these. Remove one, or reset them all."
     >
-      {items.length === 0 ? (
+      {!signals.data ? (
+        <LoadError title="Your feedback could not be loaded" query={signals} />
+      ) : items.length === 0 ? (
         <p className="text-sm text-text-muted">
           Nothing yet. Use the thumbs on Briefing cards to see more or less like a story.
         </p>

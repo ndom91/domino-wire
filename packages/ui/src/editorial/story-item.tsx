@@ -94,7 +94,7 @@ export const StoryItem = memo(function StoryItem({
             'leading-normal',
           )}
         >
-          <SummaryText text={story.summary} sources={citedSourcesOf(story)} />
+          <SummaryText text={story.summary} sources={citedSourcesOf(story)} Link={Link} />
         </p>
       ) : null}
       {story.relation ? (

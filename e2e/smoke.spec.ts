@@ -107,7 +107,7 @@ test('account following actions report failed changes', async ({ page }) => {
     )
   }
   await page.getByRole('button', { name: /Account menu for/ }).click()
-  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await page.getByRole('menuitem', { name: 'Account' }).click()
   await page.getByRole('tab', { name: 'Following' }).click()
   await page.getByRole('button', { name: 'Unfollow Example publisher' }).click()
   await expect(toast(page, 'Couldn’t unfollow Example publisher.')).toBeVisible()
@@ -115,6 +115,28 @@ test('account following actions report failed changes', async ({ page }) => {
   await expect(toast(page, 'Couldn’t unmute Muted publisher.')).toBeVisible()
   await page.getByRole('button', { name: 'Forget Climate' }).click()
   await expect(toast(page, 'Couldn’t update your feedback.')).toBeVisible()
+})
+
+test('account lists that fail to load say so and can be retried', async ({ page }) => {
+  await signIn(page)
+  let fail = true
+  await page.route('**/api/v1/me/follows', (route) =>
+    fail
+      ? route.fulfill({ status: 500, json: { error: 'Failed' } })
+      : route.fulfill({ json: { items: [] } }),
+  )
+  await page.getByRole('button', { name: /Account menu for/ }).click()
+  await page.getByRole('menuitem', { name: 'Account' }).click()
+  await page.getByRole('tab', { name: 'Following' }).click()
+  const following = page.locator('#following')
+  await expect(following.getByText('Your follows could not be loaded')).toBeVisible()
+  await expect(following.getByText(/Nothing yet/)).toHaveCount(0)
+  const retry = following.getByRole('button', { name: 'Try again' })
+  // Enabled once the automatic retry has failed too.
+  await expect(retry).toBeEnabled()
+  fail = false
+  await retry.click()
+  await expect(following.getByText(/Nothing yet/)).toBeVisible()
 })
 
 test('concurrent unfollow failures each show a notification', async ({ page }) => {
@@ -139,7 +161,7 @@ test('concurrent unfollow failures each show a notification', async ({ page }) =
     await route.fulfill({ status: 500, json: { error: 'Failed' } })
   })
   await page.getByRole('button', { name: /Account menu for/ }).click()
-  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await page.getByRole('menuitem', { name: 'Account' }).click()
   await page.getByRole('tab', { name: 'Following' }).click()
   await page.getByRole('button', { name: 'Unfollow First publisher' }).click()
   await page.getByRole('button', { name: 'Unfollow Second publisher' }).click()
@@ -235,6 +257,12 @@ test('audio briefing plays both recordings in full and shows the transcript', as
   await expect(panel.getByRole('button', { name: /Playback speed 1.25/ })).toBeVisible()
   await expectNoHorizontalOverflow(page)
   await expect.poll(() => finished.jsonValue()).toEqual([1, 1])
+  // Replacing a finished recording asks first.
+  await panel.getByRole('button', { name: 'Prepare a new briefing' }).click()
+  const confirm = page.getByRole('alertdialog', { name: 'Replace this briefing?' })
+  await confirm.getByRole('button', { name: 'Keep this one' }).click()
+  await expect(confirm).toBeHidden()
+  await expect(panel.getByRole('slider', { name: 'Seek audio briefing' })).toBeVisible()
 })
 
 test('about and legal pages are public and linked from login and the footer', async ({ page }) => {
@@ -425,10 +453,14 @@ test('original reporting groups reports and reveals cited reports', async ({ pag
   await group.getByRole('button', { name: 'Show 4 more reports' }).click()
   await expect(group.getByText('Test report 6')).toBeVisible()
   await group.getByRole('button', { name: 'Show fewer reports' }).click()
-  await page.evaluate(() => {
-    window.location.hash = 'report-report-test-5'
-  })
-  await expect(reporting.getByText('Test report 6')).toBeVisible()
+  await expect(reporting.getByText('Test report 6')).toHaveCount(0)
+  // A citation in the summary leads to its report, even when the group is collapsed.
+  await page
+    .locator('[data-summary-lead]')
+    .getByRole('link', { name: /^Source 1:/ })
+    .first()
+    .click()
+  await expect(reporting.getByText('Test report 6')).toBeInViewport()
   await reporting.getByRole('button', { name: 'By time' }).click()
   await expect(reporting.getByRole('button', { name: 'By time' })).toHaveAttribute(
     'aria-pressed',
@@ -617,4 +649,124 @@ test('keyboard users can reach main navigation', async ({ page }) => {
   await page.goto('/', { waitUntil: 'networkidle' })
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
+})
+
+test('choosing a filter keeps keyboard focus on it, and follows back and forward', async ({
+  page,
+}) => {
+  await signIn(page)
+  for (const [path, name, param] of [
+    ['/search?q=nobel', 'Region', 'region'],
+    ['/publishers', 'Filter by political lean', 'lean'],
+  ] as const) {
+    await page.goto(path, { waitUntil: 'networkidle' })
+    const select = page.getByRole('combobox', { name })
+    const before = await select.textContent()
+    await select.focus()
+    await page.keyboard.press('Enter')
+    // A key pressed while the list is still opening can be dropped, so press until it moves.
+    const highlighted = page.locator('[role="option"][data-highlighted]')
+    await expect(async () => {
+      await page.keyboard.press('ArrowDown')
+      expect(await highlighted.textContent({ timeout: 500 })).not.toBe(before)
+    }).toPass()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(new RegExp(`[?&]${param}=`))
+    await expect(select).toBeFocused()
+    await expect(select).not.toHaveText(before ?? '')
+    // Only Search adds a history entry per filter.
+    if (param === 'region') {
+      await page.goBack()
+      await expect(select).toHaveText(before ?? '')
+    }
+  }
+})
+
+test('quick preference picks all show and save, and a failed one is undone', async ({ page }) => {
+  await signIn(page)
+  const saved = await (await page.request.get('/api/v1/me/preferences')).json()
+  let regions: string[] = []
+  let fail = false
+  await page.route('**/api/v1/me/preferences', async (route) => {
+    if (route.request().method() === 'POST') {
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      if (fail) return route.fulfill({ status: 500, json: { error: 'Failed' } })
+      regions = route.request().postDataJSON().regions
+    }
+    await route.fulfill({ json: { ...saved, regions } })
+  })
+  // Client-side navigation, so the page reads the mocked preferences.
+  await page.goto('/about')
+  await page.getByRole('button', { name: /Account menu for/ }).click()
+  await page.getByRole('menuitem', { name: 'Account' }).click()
+  const chip = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(chip('Africa')).toBeEnabled()
+  for (const name of ['Africa', 'Oceania', 'Europe']) {
+    await chip(name).click()
+    await expect(chip(name)).toHaveAttribute('aria-pressed', 'true')
+  }
+  await expect(chip('Europe')).toBeFocused()
+  await expect.poll(() => regions).toEqual(['africa', 'oceania', 'europe'])
+  for (const name of ['Africa', 'Oceania', 'Europe'])
+    await expect(chip(name)).toHaveAttribute('aria-pressed', 'true')
+
+  fail = true
+  await chip('Global').click()
+  await expect(chip('Global')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Your last pick was not saved')).toBeVisible()
+  await expect(chip('Global')).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('a failed "Show more" keeps the list and can be retried', async ({ page }) => {
+  await signIn(page)
+  const { items } = storyListResponseSchema.parse(
+    await (await page.request.get('/api/v1/stories?limit=4')).json(),
+  )
+  let calls = 0
+  await page.route('**/api/v1/local*', (route) => {
+    calls++
+    // The first page loads, the second fails with its automatic retry, then works.
+    if (calls === 2 || calls === 3)
+      return route.fulfill({ status: 500, json: { error: { code: 'x', message: 'Failed' } } })
+    return route.fulfill({
+      json: {
+        locality: { city: 'Berlin', county: null, country: 'DE' },
+        source: 'saved',
+        items: items.map((story) => ({ story, scope: 'country' })),
+        pageInfo: { nextCursor: calls === 1 ? 'next' : null },
+      },
+    })
+  })
+  await page.goto('/about')
+  await page
+    .getByRole('navigation', { name: 'Footer' })
+    .getByRole('link', { name: 'Local' })
+    .click()
+  const stories = page.locator('main article')
+  await expect(stories).toHaveCount(items.length)
+  await page.getByRole('button', { name: 'Show more local stories' }).click()
+  await expect(page.getByText('More stories could not be loaded')).toBeVisible()
+  await expect(stories).toHaveCount(items.length)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByText('More stories could not be loaded')).toHaveCount(0)
+})
+
+test('the story lead stays inside its colour block', async ({ page }) => {
+  await signIn(page)
+  const { items } = storyListResponseSchema.parse(
+    await (await page.request.get('/api/v1/stories?limit=5')).json(),
+  )
+  for (const story of items) {
+    await page.goto(`/stories/${story.slug}`)
+    const lead = page.locator('[data-summary-lead]')
+    await expect(lead).toBeVisible()
+    const room = await lead.evaluate((el) => {
+      const block = el.parentElement as HTMLElement
+      const colour = document.querySelector('[data-story-hero] > div') as HTMLElement
+      // The full-width colour only shows on desktop; on mobile the lead's own block is the colour.
+      const box = colour.offsetHeight > 0 ? colour : block
+      return box.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom
+    })
+    expect(room, story.slug).toBeGreaterThanOrEqual(39)
+  }
 })

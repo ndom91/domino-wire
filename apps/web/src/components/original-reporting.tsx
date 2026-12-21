@@ -217,7 +217,7 @@ function Report({ source, estimated }: { source: StorySource; estimated: boolean
   return (
     <li
       id={`report-${source.articleId}`}
-      className="scroll-mt-24 border-b border-border py-4 last:border-b-0"
+      className="scroll-mt-24 border-b border-border py-4 last:border-b-0 target:outline-2 target:outline-offset-2 target:outline-current"
     >
       <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
         <RouterLink

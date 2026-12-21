@@ -1,12 +1,5 @@
-import { plural, relativeTime } from '@dn/domain'
-import {
-  DESK_LABELS,
-  type Desk,
-  REGION_LABELS,
-  type Region,
-  regionSchema,
-  searchQuerySchema,
-} from '@dn/schemas'
+import { plural, relativeTime, stripCitations } from '@dn/domain'
+import { DESK_LABELS, type Desk, REGION_LABELS, type Region, searchQuerySchema } from '@dn/schemas'
 import { Badge, Button, cx, deskKey, Notice, Reveal, Select, Skeleton, TextInput } from '@dn/ui'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
@@ -52,7 +45,6 @@ function SearchPage() {
   const pubId = useId()
   const regionId = useId()
 
-  const formRef = useRef<HTMLFormElement>(null)
   // The query field keeps its own text so typing never waits on the router or loses focus;
   // it follows the URL on back and forward. `written` is what it last sent, so the URL
   // catching up (possibly a keystroke behind) isn't copied back over newer typing.
@@ -65,26 +57,18 @@ function SearchPage() {
     }
   }, [search.q])
 
-  // Reads the whole form, so a pending query and the filters always go together. A select
-  // passes its new value in `set`: its hidden input only updates after the change event.
+  // Always sends the typed query along, so a filter change never drops a pending one.
   // `push` adds a history entry (Enter, filter changes); typing replaces the current one.
-  function apply({ push, set = {} }: { push: boolean; set?: Record<string, string | null> }) {
-    const form = formRef.current
-    if (!form) return
-    const data = new FormData(form)
-    const field = (name: string) => (name in set ? set[name] : data.get(name)) ?? ''
-    const q = String(field('q')).trim()
+  function apply({
+    push,
+    set,
+  }: {
+    push: boolean
+    set?: Partial<Pick<typeof search, 'since' | 'publisher' | 'region'>>
+  }) {
+    const q = query.trim()
     written.current = q
-    navigate({
-      search: {
-        q,
-        type: search.type,
-        since: (String(field('since')) || 'all') as typeof search.since,
-        publisher: String(field('publisher')) || undefined,
-        region: regionSchema.safeParse(field('region')).data,
-      },
-      replace: !push,
-    })
+    navigate({ search: (prev) => ({ ...prev, ...set, q }), replace: !push })
   }
 
   // Debounced live search while typing.
@@ -104,14 +88,7 @@ function SearchPage() {
     <Page>
       <PageTitle>Search</PageTitle>
       <search className="block max-w-4xl">
-        {/* Keyed on the filters (not the query) so back/forward resets the selects without
-            remounting the field being typed in. */}
-        <form
-          ref={formRef}
-          key={JSON.stringify({ ...search, q: undefined })}
-          onSubmit={onSubmit}
-          className="flex flex-col gap-3"
-        >
+        <form onSubmit={onSubmit} className="flex flex-col gap-3">
           <div className="flex gap-2">
             <TextInput
               label="Search stories and narratives"
@@ -120,7 +97,7 @@ function SearchPage() {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search stories and narratives"
+              placeholder="Search stories and narratives…"
               className="flex-1"
               // Only on an empty search: on mobile it would pop the keyboard over the results.
               autoFocus={!search.q}
@@ -129,45 +106,65 @@ function SearchPage() {
               Search
             </Button>
           </div>
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <label htmlFor={sinceId} className="type-label">
-              Updated
-            </label>
-            <Select
-              id={sinceId}
-              name="since"
-              options={SINCE_OPTIONS}
-              defaultValue={search.since}
-              onValueChange={(since) => apply({ push: true, set: { since } })}
-            />
-            <label htmlFor={pubId} className="type-label">
-              Publisher
-            </label>
-            <Select
-              id={pubId}
-              name="publisher"
-              options={[
-                { value: null, label: 'Any publisher' },
-                ...(publishers.data?.items.map((p) => ({ value: p.slug, label: p.name })) ?? []),
-              ]}
-              defaultValue={search.publisher ?? null}
-              onValueChange={(publisher) => apply({ push: true, set: { publisher } })}
-            />
-            <label htmlFor={regionId} className="type-label">
-              Region
-            </label>
-            <Select
-              id={regionId}
-              name="region"
-              options={REGION_OPTIONS}
-              defaultValue={search.region ?? null}
-              onValueChange={(region) => apply({ push: true, set: { region } })}
-            />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 text-sm">
+            <div className="flex min-w-0 items-center gap-2">
+              <label htmlFor={sinceId} className="type-label">
+                Updated
+              </label>
+              <Select
+                id={sinceId}
+                name="since"
+                options={SINCE_OPTIONS}
+                value={search.since}
+                onValueChange={(since) => apply({ push: true, set: { since: since ?? 'all' } })}
+              />
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              <label htmlFor={pubId} className="type-label">
+                Publisher
+              </label>
+              <Select
+                id={pubId}
+                name="publisher"
+                options={[
+                  { value: null, label: 'Any publisher' },
+                  ...(publishers.data?.items.map((p) => ({ value: p.slug, label: p.name })) ?? []),
+                ]}
+                value={search.publisher ?? null}
+                onValueChange={(publisher) =>
+                  apply({ push: true, set: { publisher: publisher ?? undefined } })
+                }
+              />
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              <label htmlFor={regionId} className="type-label">
+                Region
+              </label>
+              <Select
+                id={regionId}
+                name="region"
+                options={REGION_OPTIONS}
+                value={search.region ?? null}
+                onValueChange={(region) =>
+                  apply({ push: true, set: { region: region ?? undefined } })
+                }
+              />
+            </div>
           </div>
         </form>
       </search>
 
-      <div className="mt-10 max-w-4xl" aria-live="polite">
+      <div className="mt-10 max-w-4xl">
+        {/* Always mounted, so screen readers hear the new count without the whole list. */}
+        <p className="type-meta not-empty:mb-4" aria-live="polite">
+          {search.q && results.data?.hits.length
+            ? `${plural(results.data.hits.length, 'result')} · ${
+                results.data.mode === 'hybrid'
+                  ? 'keyword and meaning'
+                  : 'exact words only right now'
+              }`
+            : null}
+        </p>
         {!search.q ? (
           <p className="text-text-muted">Search by topic, person, place or publisher.</p>
         ) : results.isPending ? (
@@ -194,12 +191,6 @@ function SearchPage() {
           </Notice>
         ) : (
           <Reveal>
-            <p className="mb-4 type-meta">
-              {plural(results.data.hits.length, 'result')} ·{' '}
-              {results.data.mode === 'hybrid'
-                ? 'keyword and meaning'
-                : 'exact words only right now'}
-            </p>
             <ol className="flex flex-col divide-y divide-border border-t-2 border-rule">
               {results.data.hits.map((hit) => (
                 <li key={`${hit.type}-${hit.id}`} className="py-5">
@@ -229,7 +220,9 @@ function SearchPage() {
                         {hit.title}
                       </Link>
                       {hit.summary ? (
-                        <p className="mt-1.5 line-clamp-2 text-text-secondary">{hit.summary}</p>
+                        <p className="mt-1.5 line-clamp-2 text-text-secondary">
+                          {stripCitations(hit.summary)}
+                        </p>
                       ) : null}
                       <p className="mt-2 type-meta">
                         {hit.publisherNames.slice(0, 3).join(', ')}

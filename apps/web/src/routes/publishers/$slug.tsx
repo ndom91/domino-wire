@@ -262,7 +262,7 @@ function CoverageProfileSection({ profile }: { profile: CoverageProfile }) {
           <p className="type-numeral">{profile.missedMajor.count}</p>
           <p className="mt-2 text-sm text-text-secondary">
             widely reported {pluralWord(profile.missedMajor.count, 'story', 'stories')} (4+
-            publishers) this week it didn't cover
+            publishers) this week it didn’t cover
           </p>
           {profile.missedMajor.examples.length > 0 ? (
             <ul className="mt-3 flex flex-col gap-1.5">

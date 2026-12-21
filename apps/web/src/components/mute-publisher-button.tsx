@@ -15,7 +15,8 @@ export function MutePublisherButton({ publisherId, name }: { publisherId: string
       size="sm"
       variant="ghost"
       aria-pressed={isMuted}
-      aria-label={isMuted ? `Unmute ${name}` : `Mute ${name} in Briefing`}
+      // Starts with the visible text; aria-pressed carries the state.
+      aria-label={`${isMuted ? 'Muted' : 'Mute'} ${name} in Briefing`}
       disabled={muted.isPending}
       loading={save.isPending}
       onClick={() =>

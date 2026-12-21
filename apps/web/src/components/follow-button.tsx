@@ -25,7 +25,8 @@ export function FollowButton({
       size="sm"
       variant={following ? 'ghost' : 'primary'}
       aria-pressed={following}
-      aria-label={following ? `Unfollow ${name}` : `Follow ${name}`}
+      // Starts with the visible text; aria-pressed carries the state.
+      aria-label={`${following ? 'Following' : 'Follow'} ${name}`}
       disabled={follows.isPending}
       loading={save.isPending}
       onClick={() =>

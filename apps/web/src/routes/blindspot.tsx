@@ -1,5 +1,5 @@
 import {
-  countryName,
+  countryInSentence,
   ONE_SIDED_MIN_RATED,
   ONE_SIDED_SHARE,
   plural,
@@ -150,7 +150,7 @@ function InsightSections({ data, now }: { data: Insights; now: string }) {
 }
 
 function OneSidedSection({ data, now }: { data: Insights['oneSided']; now: string }) {
-  const country = data.country ? countryName(data.country) : null
+  const country = data.country ? countryInSentence(data.country) : null
   return (
     <section aria-labelledby="one-sided-heading" className="flex flex-col gap-6">
       <PeriodBar

@@ -56,7 +56,7 @@ export function Select<T extends string>({
       <BaseSelect.Trigger
         aria-label={ariaLabel}
         className={cx(
-          'inline-flex min-h-10 min-w-0 cursor-pointer items-center justify-between gap-3 border-2 border-text bg-canvas px-2.5 text-label font-semibold text-text select-none hover:bg-sunken data-disabled:cursor-not-allowed data-disabled:opacity-40 data-popup-open:bg-sunken',
+          'inline-flex min-h-tap min-w-0 cursor-pointer items-center justify-between gap-3 border-2 border-text bg-canvas px-2.5 text-label font-semibold text-text select-none hover:bg-sunken data-disabled:cursor-not-allowed data-disabled:opacity-40 data-popup-open:bg-sunken',
           className,
         )}
       >

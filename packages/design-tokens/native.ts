@@ -27,7 +27,7 @@ export const nativeTokens = {
       none: '#f1efea',
     },
     accentContrast: '#121212',
-    success: '#1f7a3e',
+    success: '#1c7039',
     successSubtle: '#dcefe2',
     warning: '#8a5200',
     warningSubtle: '#f6e7cc',

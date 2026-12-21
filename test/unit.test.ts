@@ -373,9 +373,9 @@ describe('display helpers', () => {
     const place = { city: 'Leeds', county: 'West Yorkshire', country: 'GB' }
     expect(localScopeTitle('city', place)).toBe('In Leeds')
     expect(localScopeTitle('county', place)).toBe('Across West Yorkshire')
-    expect(localScopeTitle('country', place)).toBe('Elsewhere in United Kingdom')
+    expect(localScopeTitle('country', place)).toBe('Elsewhere in the United Kingdom')
     expect(localScopeTitle('country', { ...place, city: null, county: null })).toBe(
-      'Across United Kingdom',
+      'Across the United Kingdom',
     )
     const counts = { storiesThisWeek: 4, yourReads: 0 }
     expect(readingGapLabel({ ...counts, kind: 'region', key: 'europe' })).toBe('Europe')

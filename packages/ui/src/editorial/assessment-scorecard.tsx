@@ -153,7 +153,7 @@ export function AssessmentScorecard({
 
       <p className="mt-4 type-meta">
         Reviewed {formatDate(a.reviewedAt)} · {a.methodologyVersion}. Ownership from Wikidata (CC0),
-        reliability from Wikipedia's perennial sources list (CC BY-SA 4.0).
+        reliability from Wikipedia’s perennial sources list (CC BY-SA 4.0).
       </p>
       <EvidenceAttribution sources={a.evidence.map((e) => e.source)} className="mt-1" />
     </div>

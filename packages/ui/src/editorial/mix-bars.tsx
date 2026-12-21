@@ -36,11 +36,11 @@ export function MixBars({
         <span className="flex items-center gap-3 type-meta" aria-hidden>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-4 border border-text" />
-            This outlet
+            This publisher
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-3 w-0.5 bg-accent" />
-            All outlets
+            All publishers
           </span>
         </span>
       </figcaption>

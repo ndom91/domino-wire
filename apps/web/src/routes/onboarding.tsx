@@ -1,13 +1,16 @@
 import { groupByHomeRegion } from '@dn/domain'
 import { savePreferencesMutation, setFollowMutation } from '@dn/queries'
+import type { FollowRequest } from '@dn/schemas'
 import { Button, Notice } from '@dn/ui'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { z } from 'zod/mini'
 import { Chips, FeedPicks } from '../components/feed-picks.tsx'
+import { LoadError } from '../components/load-error.tsx'
 import { Page } from '../components/page.tsx'
 import { api, queries } from '../lib/api.ts'
+import { PREFERENCES_SCOPE, useUnsaved } from '../lib/queued-saves.ts'
 import { safeNext } from '../lib/session.ts'
 
 export const Route = createFileRoute('/onboarding')({
@@ -38,7 +41,11 @@ function OnboardingPage() {
   const { next } = Route.useSearch()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const finish = useMutation(savePreferencesMutation(api, queryClient))
+  // Same scope as the picks: it waits for any still saving, so Briefing opens with all of them.
+  const finish = useMutation({
+    ...savePreferencesMutation(api, queryClient),
+    scope: PREFERENCES_SCOPE,
+  })
   const [step, setStep] = useState(0)
   const last = step === STEPS.length - 1
   const current = STEPS[step] ?? STEPS[0]
@@ -88,12 +95,31 @@ function OnboardingPage() {
   )
 }
 
+const FOLLOWS_KEY = ['me', 'follows', 'onboarding'] as const
+
+function applyFollows(saved: string[], changes: FollowRequest[]) {
+  const ids = new Set(saved)
+  for (const { targetId, follow } of changes) {
+    if (follow) ids.add(targetId)
+    else ids.delete(targetId)
+  }
+  return [...ids]
+}
+
 /** Newsrooms grouped by region as follow chips, like the other steps. Official sources are left out. */
 function PublisherPicker() {
   const queryClient = useQueryClient()
   const publishers = useQuery(queries.publishers())
   const follows = useQuery(queries.follows())
-  const save = useMutation(setFollowMutation(api, queryClient))
+  const [error, setError] = useState<string | null>(null)
+  const save = useMutation({
+    ...setFollowMutation(api, queryClient),
+    mutationKey: FOLLOWS_KEY,
+    scope: PREFERENCES_SCOPE,
+    onMutate: () => setError(null),
+    onError: (failure) => setError(failure.message),
+  })
+  const { unsaved, readUnsaved } = useUnsaved<FollowRequest>(FOLLOWS_KEY)
   if (publishers.isPending) return <p className="text-text-muted">Loading publishers…</p>
   if (publishers.isError) {
     return (
@@ -102,9 +128,12 @@ function PublisherPicker() {
       </Notice>
     )
   }
-  const followed = (follows.data?.items ?? [])
+  if (!follows.data && follows.errorUpdateCount > 0)
+    return <LoadError title="Your follows could not be loaded" query={follows} />
+  const saved = (follows.data?.items ?? [])
     .filter((f) => f.targetType === 'publisher')
     .map((f) => f.id)
+  const followed = applyFollows(saved, unsaved)
   const newsrooms = publishers.data.items
     .filter((p) => p.kind === 'newsroom')
     .toSorted((a, b) => a.name.localeCompare(b.name))
@@ -118,15 +147,19 @@ function PublisherPicker() {
           options={items.map((p) => p.id)}
           labelOf={(id) => nameOf.get(id) ?? id}
           selected={followed}
-          disabled={follows.isPending || save.isPending}
+          disabled={follows.isPending}
           onToggle={(id) =>
-            save.mutate({ targetType: 'publisher', targetId: id, follow: !followed.includes(id) })
+            save.mutate({
+              targetType: 'publisher',
+              targetId: id,
+              follow: !applyFollows(saved, readUnsaved()).includes(id),
+            })
           }
         />
       ))}
-      {save.isError ? (
-        <Notice tone="error" title="Not saved">
-          {save.error.message}
+      {error ? (
+        <Notice tone="error" title="Your last pick was not saved">
+          {error} Try again.
         </Notice>
       ) : null}
     </div>

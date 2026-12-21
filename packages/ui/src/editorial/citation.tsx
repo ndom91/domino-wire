@@ -4,10 +4,11 @@ import { Fragment } from 'react'
 import { cx } from '../cx.ts'
 import { Tooltip } from '../primitives/overlay.tsx'
 import { annotateText, ContextTerm } from './context-term.tsx'
+import { DefaultLink, type LinkLike } from './link.tsx'
 
 export interface CitedSource {
   outlet: string
-  /** Where the marker leads: the source row on the page, or the original article. */
+  /** Where the marker leads: a row on this page (#…), a Story's report (/…) or the article. */
   href: string
 }
 
@@ -16,10 +17,12 @@ function CitationMarker({
   n,
   source,
   inherit = false,
+  Link,
 }: {
   n: number
   source?: CitedSource
   inherit?: boolean
+  Link: LinkLike
 }) {
   const className = cx(
     'px-px align-[0.5em] text-[0.62em] font-extrabold hover:underline',
@@ -27,19 +30,27 @@ function CitationMarker({
   )
   if (!source) return <span className={className}>[{n}]</span>
   const label = `Source ${n}: ${source.outlet}`
-  return (
+  const props = {
+    'aria-label': label,
     // The marker is ~9px; the invisible ::before widens the hit area without moving text.
+    className: cx(
+      className,
+      'relative before:absolute before:left-1/2 before:top-1/2 before:min-h-tap before:min-w-tap before:-translate-x-1/2 before:-translate-y-1/2',
+    ),
+    children: `[${n}]`,
+  }
+  const external = /^https?:/.test(source.href)
+  return (
     <Tooltip content={label}>
-      <a
-        href={source.href}
-        aria-label={label}
-        className={cx(
-          className,
-          'relative before:absolute before:left-1/2 before:top-1/2 before:min-h-tap before:min-w-tap before:-translate-x-1/2 before:-translate-y-1/2',
-        )}
-      >
-        [{n}]
-      </a>
+      {source.href.startsWith('/') ? (
+        <Link to={source.href} {...props} />
+      ) : (
+        <a
+          href={source.href}
+          {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+          {...props}
+        />
+      )}
     </Tooltip>
   )
 }
@@ -53,11 +64,13 @@ export function SummaryText({
   sources,
   context = [],
   inherit = false,
+  Link = DefaultLink,
 }: {
   text: string
   sources: Map<number, CitedSource>
   context?: StoryContextItem[]
   inherit?: boolean
+  Link?: LinkLike
 }) {
   let remaining = context
   // A no-break space keeps each marker on the word it cites, so it never starts a line or column.
@@ -74,6 +87,7 @@ export function SummaryText({
               n={part.citation}
               source={sources.get(part.citation)}
               inherit={inherit}
+              Link={Link}
             />
           )
         }

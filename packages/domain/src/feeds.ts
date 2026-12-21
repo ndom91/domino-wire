@@ -8,7 +8,7 @@ import {
   REGION_LABELS,
   type Region,
 } from '@dn/schemas'
-import { countryName } from './lean.ts'
+import { countryInSentence } from './lean.ts'
 
 // Reader-facing phrases shared by the web and native feeds.
 
@@ -30,13 +30,13 @@ export function forYouReasonText(reason: ForYouReason): string {
   }
 }
 
-/** A Local section heading: "In Leeds", "Across West Yorkshire", "Elsewhere in United Kingdom". */
+/** A Local section heading: "In Leeds", "Across West Yorkshire", "Elsewhere in the United Kingdom". */
 export function localScopeTitle(scope: LocalScope, place: Place): string {
   if (scope === 'city') return `In ${place.city}`
   if (scope === 'county') return `Across ${place.county}`
   return place.city || place.county
-    ? `Elsewhere in ${countryName(place.country)}`
-    : `Across ${countryName(place.country)}`
+    ? `Elsewhere in ${countryInSentence(place.country)}`
+    : `Across ${countryInSentence(place.country)}`
 }
 
 /** A Blindspot reading gap's region or desk name. */

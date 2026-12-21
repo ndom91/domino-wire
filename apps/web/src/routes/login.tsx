@@ -70,6 +70,28 @@ function GoogleLogo() {
 // Matches minPasswordLength in packages/server/src/auth.ts.
 const MIN_PASSWORD_LENGTH = 10
 
+type SignUpErrors = Partial<Record<'username' | 'email' | 'password', string>>
+
+/** Problems the browser can see, per field. The server checks again and adds "already taken". */
+function signUpErrors(form: HTMLFormElement): SignUpErrors {
+  const data = new FormData(form)
+  const username = String(data.get('username') ?? '').trim()
+  const email = form.elements.namedItem('email')
+  const errors: SignUpErrors = {}
+  if (username.length < 3) errors.username = 'Choose a username with at least 3 characters.'
+  else if (!/^[a-zA-Z0-9_.]+$/.test(username))
+    errors.username = 'Use only letters, numbers, dots and underscores.'
+  if (email instanceof HTMLInputElement && !email.validity.valid)
+    errors.email = 'Enter a full email address, such as name@example.com, or leave it empty.'
+  if (String(data.get('password') ?? '').length < MIN_PASSWORD_LENGTH)
+    errors.password = `Choose a password with at least ${MIN_PASSWORD_LENGTH} characters.`
+  return errors
+}
+
+/** The field a better-auth error code is about, e.g. USERNAME_IS_ALREADY_TAKEN. */
+const errorField = (code = '') =>
+  (['username', 'password', 'email'] as const).find((field) => code.includes(field.toUpperCase()))
+
 function LoginPage() {
   const queryClient = useQueryClient()
   const router = useRouter()
@@ -79,6 +101,7 @@ function LoginPage() {
   const [error, setError] = useState<string | null>(
     oauthError ? oauthErrorMessage(oauthError) : null,
   )
+  const [fieldErrors, setFieldErrors] = useState<SignUpErrors>({})
   // Which sign-in method is in flight, so only its button spins.
   const [pending, setPending] = useState<
     null | 'password' | 'sign-up' | 'passkey' | 'google' | 'apple'
@@ -163,16 +186,23 @@ function LoginPage() {
 
   async function onSignUp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
+    const formElement = event.currentTarget
+    // Shows each message at its field and moves to the first one that needs fixing.
+    const reject = (errors: SignUpErrors) => {
+      setFieldErrors(errors)
+      shakeFields()
+      const first = (['username', 'email', 'password'] as const).find((name) => errors[name])
+      const input = first && formElement.elements.namedItem(first)
+      if (input instanceof HTMLElement) input.focus()
+    }
+    setError(null)
+    const errors = signUpErrors(formElement)
+    if (Object.keys(errors).length > 0) return reject(errors)
+    const form = new FormData(formElement)
     const username = String(form.get('username') ?? '').trim()
     const password = String(form.get('password') ?? '')
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Choose a password with at least ${MIN_PASSWORD_LENGTH} characters.`)
-      shakeFields()
-      return
-    }
+    setFieldErrors({})
     setPending('sign-up')
-    setError(null)
     // The server stores a placeholder when email is blank and uses the username as the name.
     const { error } = await authClient.signUp.email({
       username,
@@ -182,7 +212,10 @@ function LoginPage() {
     })
     if (error) {
       setPending(null)
-      setError(error.message ?? 'Could not create the account. Try again.')
+      const message = error.message ?? 'Could not create the account. Try again.'
+      const field = errorField(error.code)
+      if (field) return reject({ [field]: message })
+      setError(message)
       shakeFields()
       return
     }
@@ -191,11 +224,11 @@ function LoginPage() {
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <aside className="flex flex-col gap-2 bg-band px-gutter pt-4 pb-8 text-band-text lg:pt-6 lg:pb-10">
+      <aside className="flex flex-col gap-2 bg-band px-gutter pt-[calc(1rem+var(--dn-safe-top))] pb-8 text-band-text lg:pt-6 lg:pb-10">
         <p className="mb-2 text-sm" suppressHydrationWarning>
           <b className="font-bold">{longDate(new Date().toISOString())}</b>
         </p>
-        <Marble seed={MARBLE_SEED} className="min-h-36 flex-1" />
+        <Marble seed={MARBLE_SEED} className="h-36 lg:h-auto lg:flex-1" />
         <div className="bg-band-text px-6 pt-5 pb-5 text-band">
           <p translate="no" className="type-masthead">
             Domino<span className="text-accent">.</span>
@@ -205,7 +238,7 @@ function LoginPage() {
           </p>
         </div>
       </aside>
-      <main className="flex items-center justify-center px-gutter py-12">
+      <div className="flex items-center justify-center px-gutter py-12">
         <div className="w-full max-w-100">
           <h1 className="mb-8 border-b-6 border-rule pb-3.5 type-section">
             {signingUp ? 'Create an account' : 'Sign in'}
@@ -223,6 +256,7 @@ function LoginPage() {
                   label="Username"
                   name="username"
                   description="3–30 letters, numbers, dots or underscores. You sign in with it."
+                  error={fieldErrors.username}
                   autoComplete="username"
                   autoCapitalize="none"
                   spellCheck={false}
@@ -236,6 +270,7 @@ function LoginPage() {
                   name="email"
                   type="email"
                   description="Only used to contact you about your account."
+                  error={fieldErrors.email}
                   autoComplete="email"
                   autoCapitalize="none"
                   spellCheck={false}
@@ -245,6 +280,7 @@ function LoginPage() {
                   name="password"
                   type="password"
                   description={`At least ${MIN_PASSWORD_LENGTH} characters. There’s no password reset yet, so keep it safe.`}
+                  error={fieldErrors.password}
                   autoComplete="new-password"
                   minLength={MIN_PASSWORD_LENGTH}
                   required
@@ -339,7 +375,10 @@ function LoginPage() {
             <Link
               to="/login"
               search={{ next, mode: signingUp ? undefined : 'sign-up' }}
-              onClick={() => setError(null)}
+              onClick={() => {
+                setError(null)
+                setFieldErrors({})
+              }}
               className="inline-flex min-h-tap items-center font-semibold text-text underline underline-offset-4"
             >
               {signingUp ? 'Sign in' : 'Create an account'}
@@ -360,7 +399,7 @@ function LoginPage() {
             </ul>
           </nav>
         </div>
-      </main>
+      </div>
     </div>
   )
 }

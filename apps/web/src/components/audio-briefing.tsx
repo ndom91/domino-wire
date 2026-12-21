@@ -1,6 +1,6 @@
 import { plural } from '@dn/domain'
 import type { BriefingResponse } from '@dn/schemas'
-import { Button, Notice } from '@dn/ui'
+import { Button, ConfirmDialog, Notice } from '@dn/ui'
 import { GearIcon, PlayIcon } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -73,17 +73,24 @@ export function AudioBriefingPrototype({ preview }: { preview: BriefingResponse[
                   >
                     Download audio
                   </a>
-                  <button
-                    type="button"
-                    className="link-inline min-h-tap text-sm font-semibold"
-                    onClick={() => {
+                  <ConfirmDialog
+                    trigger={
+                      <button type="button" className="link-inline min-h-tap text-sm font-semibold">
+                        Prepare a new briefing
+                      </button>
+                    }
+                    title="Replace this briefing?"
+                    confirmLabel="Prepare a new one"
+                    cancelLabel="Keep this one"
+                    onConfirm={() => {
                       setFullTranscript(false)
                       setTranscriptOpen(false)
                       void generate()
                     }}
                   >
-                    Prepare a new briefing
-                  </button>
+                    This recording is removed straight away, and a new one takes a few minutes.
+                    Download it first if you want to keep it.
+                  </ConfirmDialog>
                 </>
               ) : (
                 <>

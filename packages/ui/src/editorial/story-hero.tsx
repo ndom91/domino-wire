@@ -33,11 +33,16 @@ export function StoryHero({
   const [lead, ...rest] = paragraphs
   const hasSheet = rest.length > 0
   const narrative = story.narratives[0]
-  // The complete reporting section is present below the hero at every viewport.
+  // Citations jump to the report in the page's reporting section, present at every viewport.
   const citations = new Map(
     story.sources.flatMap((source) =>
       source.citation
-        ? [[source.citation, { outlet: source.publisher.name, href: source.url }] as const]
+        ? [
+            [
+              source.citation,
+              { outlet: source.publisher.name, href: `#report-${source.articleId}` },
+            ] as const,
+          ]
         : [],
     ),
   )
@@ -50,18 +55,21 @@ export function StoryHero({
     </>
   ) : null
 
+  // Desktop rows: bar, lead, whatever the board needs beyond the lead, then the page. The colour
+  // block covers the first three, so the taller of lead and board sets its height, and the sheet
+  // still follows the lead without waiting for the board.
   return (
     <div
       className={cx(
         deskKey(story.desk),
-        'relative isolate mt-8 grid gap-x-14 px-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[auto_auto_minmax(0,1fr)]',
+        'relative isolate mt-8 grid gap-x-14 px-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[auto_auto_auto_minmax(0,1fr)]',
         'max-lg:-mx-gutter max-lg:mt-4 max-lg:grid-cols-1 max-lg:px-0',
       )}
       data-story-hero
     >
       <div
         aria-hidden
-        className="absolute inset-0 -z-10 bg-key max-lg:hidden lg:row-start-1 lg:row-end-3"
+        className="absolute inset-0 -z-10 bg-key max-lg:hidden lg:row-start-1 lg:row-end-4"
       />
       <div className="col-span-full key-fill pt-9 max-lg:px-gutter max-md:pt-5">
         <div className="mb-7 flex items-center justify-between gap-4 border-b-2 border-key-text pb-3.5 max-md:flex-wrap max-md:gap-y-1">
@@ -79,11 +87,11 @@ export function StoryHero({
         </div>
       </div>
 
-      <div className={hasSheet ? 'min-w-0 lg:col-start-1 lg:row-start-2 lg:row-end-4' : 'contents'}>
+      <div className={hasSheet ? 'min-w-0 lg:contents' : 'contents'}>
         <div
           className={cx(
-            'key-fill max-lg:px-gutter lg:col-start-1 lg:row-start-2',
-            hasSheet ? 'max-lg:pb-19' : 'pb-10',
+            'min-w-0 key-fill pb-10 max-lg:px-gutter lg:col-start-1 lg:row-start-2',
+            hasSheet && 'max-lg:pb-19',
           )}
         >
           <h1
@@ -105,28 +113,33 @@ export function StoryHero({
             </p>
           ) : null}
         </div>
-        {hasSheet ? (
-          <section
-            aria-label="Summary continued"
-            data-summary-detail
-            className="relative mt-8 border-t-6 border-rule bg-key-sheet px-10 pt-7 pb-6 text-text [--dn-accent-text:var(--dn-accent-text-on-sheet)] max-lg:mx-2 max-lg:-mt-13 max-md:px-4 max-md:pt-4.5 max-md:pb-4.5"
-          >
-            <SummaryUpdating newReports={story.summaryUpdate?.newReports} />
-            <div className="max-w-reading text-[calc((var(--dn-text-md)+var(--dn-text-lg))/2)] leading-[1.55] max-md:text-md">
-              {rest.map((paragraph, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: paragraphs belong to a fixed summary version
-                <p key={index} className="mt-5 first:mt-0">
-                  <SummaryText {...paragraph} sources={citations} />
-                </p>
-              ))}
-            </div>
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-3 max-md:flex-col max-md:items-start">
-              <p className="flex-1 text-xs leading-normal text-text-muted">{provenance}</p>
-              {editAction}
-            </div>
-          </section>
-        ) : null}
-        <div className={!hasSheet ? 'min-w-0 lg:col-start-1 lg:row-start-3' : undefined}>
+        <div
+          className={cx(
+            'min-w-0 lg:col-start-1 lg:row-end-5',
+            hasSheet ? 'lg:row-start-3' : 'lg:row-start-4',
+          )}
+        >
+          {hasSheet ? (
+            <section
+              aria-label="Summary continued"
+              data-summary-detail
+              className="relative border-t-6 border-rule bg-key-sheet px-10 pt-7 pb-6 text-text [--dn-accent-text:var(--dn-accent-text-on-sheet)] max-lg:mx-2 max-lg:-mt-13 max-md:px-4 max-md:pt-4.5 max-md:pb-4.5"
+            >
+              <SummaryUpdating newReports={story.summaryUpdate?.newReports} />
+              <div className="max-w-reading text-[calc((var(--dn-text-md)+var(--dn-text-lg))/2)] leading-[1.55] max-md:text-md">
+                {rest.map((paragraph, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: paragraphs belong to a fixed summary version
+                  <p key={index} className="mt-5 first:mt-0">
+                    <SummaryText {...paragraph} sources={citations} />
+                  </p>
+                ))}
+              </div>
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-3 max-md:flex-col max-md:items-start">
+                <p className="flex-1 text-xs leading-normal text-text-muted">{provenance}</p>
+                {editAction}
+              </div>
+            </section>
+          ) : null}
           {!hasSheet ? (
             <div className="mt-4 text-text max-lg:px-gutter">
               <SummaryUpdating newReports={story.summaryUpdate?.newReports} />
@@ -139,11 +152,11 @@ export function StoryHero({
           <div className="flow-root bg-canvas text-text max-lg:px-gutter">{children}</div>
         </div>
       </div>
-      <div className="key-fill min-w-0 pb-10 max-lg:hidden lg:col-start-2 lg:row-start-2">
+      <div className="key-fill min-w-0 pb-10 max-lg:hidden lg:col-start-2 lg:row-start-2 lg:row-end-4">
         <StoryHeroReporting story={story} now={now} onKey />
       </div>
       {sidebar ? (
-        <aside className="min-w-0 pt-10 text-text max-lg:px-gutter lg:col-start-2 lg:row-start-3">
+        <aside className="min-w-0 pt-10 text-text max-lg:px-gutter lg:col-start-2 lg:row-start-4">
           {sidebar}
         </aside>
       ) : null}

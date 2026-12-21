@@ -72,6 +72,8 @@ function NarrativePage() {
   const [showAllUpdates, setShowAllUpdates] = useState(false)
   const first = narrative.stories[0]
   const last = narrative.stories[narrative.stories.length - 1]
+  const firstDay = first ? formatDate(first.firstObservedAt) : ''
+  const lastDay = last ? formatDate(last.firstObservedAt) : ''
   return (
     <Page>
       {/* Header, then the chart (beside it on desktop, under it on mobile), then the timeline. */}
@@ -91,9 +93,7 @@ function NarrativePage() {
           ) : null}
           <p className="mt-4 mb-10 type-meta">
             {plural(narrative.stories.length, 'story', 'stories')}
-            {first && last
-              ? ` · ${formatDate(first.firstObservedAt)} to ${formatDate(last.firstObservedAt)}`
-              : ''}
+            {firstDay ? ` · ${firstDay}${lastDay === firstDay ? '' : ` to ${lastDay}`}` : ''}
           </p>
         </div>
         <aside
@@ -162,7 +162,7 @@ function NarrativePage() {
             </section>
           ) : null}
           <p className="mt-8 max-w-reading text-xs text-text-muted">
-            Links between stories are proposed by a language model from the stories' summaries and
+            Links between stories are proposed by a language model from the stories’ summaries and
             checked for consistent ordering.
           </p>
         </div>

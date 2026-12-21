@@ -1,12 +1,14 @@
-import { countryName, localScopeTitle } from '@dn/domain'
+import { countryInSentence, countryName, localScopeTitle } from '@dn/domain'
 import { savePreferencesMutation } from '@dn/queries'
 import type { LocalScope, Place, StoryListItem } from '@dn/schemas'
-import { Button, Notice, SectionHeader, Skeleton, StoryItem, TextInput } from '@dn/ui'
+import { Button, SectionHeader, Skeleton, StoryItem, TextInput } from '@dn/ui'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { DiscardGuard } from '../components/discard-guard.tsx'
 import { RouterLink } from '../components/link.tsx'
+import { LoadError } from '../components/load-error.tsx'
+import { LoadMore } from '../components/load-more.tsx'
 import { Page, PageTitle } from '../components/page.tsx'
 import { api, queries } from '../lib/api.ts'
 
@@ -39,10 +41,9 @@ function LocalPage() {
     <Page>
       <LocalHeader locality={locality} source={first?.source} />
 
-      {feed.isError ? (
-        <Notice tone="error" title="Local stories could not be loaded" className="mt-8">
-          {feed.error.message} Try again.
-        </Notice>
+      {/* Only without any stories: a failed next page or refresh keeps what's on screen. */}
+      {!first ? (
+        <LoadError title="Local stories could not be loaded" query={feed} className="mt-8" />
       ) : !locality ? (
         <p className="mt-6 pb-16 text-text-secondary">Choose a country to see local stories.</p>
       ) : items.length === 0 ? (
@@ -69,11 +70,7 @@ function LocalPage() {
             })}
           </div>
           <div className="pt-12 pb-16">
-            {feed.hasNextPage ? (
-              <Button onClick={() => feed.fetchNextPage()} loading={feed.isFetchingNextPage}>
-                Show more local stories
-              </Button>
-            ) : null}
+            <LoadMore list={feed}>Show more local stories</LoadMore>
           </div>
         </>
       )}
@@ -221,7 +218,7 @@ function LocationLink({ className, label }: { className?: string; label: string 
 }
 
 function localityLabel(place: Place) {
-  return place.city ?? place.county ?? countryName(place.country)
+  return place.city ?? place.county ?? countryInSentence(place.country)
 }
 
 function LocalSkeleton() {

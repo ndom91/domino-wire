@@ -29,9 +29,19 @@ export function Stat({ label, value, note }: { label: string; value: ReactNode; 
   )
 }
 
-export function Table({ head, children }: { head: string[]; children: ReactNode }) {
+export function Table({
+  label,
+  head,
+  children,
+}: {
+  /** Names the scrollable area for screen readers. */
+  label: string
+  head: string[]
+  children: ReactNode
+}) {
   return (
-    <div className="overflow-x-auto">
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users scroll wide tables sideways
+    <section aria-label={label} tabIndex={0} className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead>
           <tr className="border-b-2 border-rule text-left type-label">
@@ -44,7 +54,7 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
         </thead>
         <tbody className="divide-y divide-border">{children}</tbody>
       </table>
-    </div>
+    </section>
   )
 }
 

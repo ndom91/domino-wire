@@ -103,7 +103,7 @@ function ClosestPairs({ pairs }: { pairs: MatchHealth['splitPairs']['worst'] }) 
   return (
     <div className="mt-6">
       <h3 className="mb-2 type-label text-text">Closest pairs in different stories</h3>
-      <Table head={['Similarity', 'Article', 'Article']}>
+      <Table label="Closest pairs table" head={['Similarity', 'Article', 'Article']}>
         {shown.map((p) => (
           <tr key={`${p.a.title}|${p.b.title}`}>
             <Td>{p.similarity.toFixed(3)}</Td>
@@ -337,7 +337,7 @@ function FailedJobRow({
       ) : null}
       {job.runs.length > 0 ? (
         <Detail label={`Recent attempts (${job.runs.length})`}>
-          <Table head={['Started', 'Status', 'Prompt', 'Error']}>
+          <Table label="Recent attempts table" head={['Started', 'Status', 'Prompt', 'Error']}>
             {job.runs.map((r) => (
               <tr key={r.id}>
                 <Td>{relativeTime(r.startedAt)}</Td>

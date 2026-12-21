@@ -170,6 +170,13 @@ export function countryName(code: string): string {
   }
 }
 
+const COUNTRIES_WITH_ARTICLE = new Set(['AE', 'BS', 'CD', 'CF', 'DO', 'GB', 'GM', 'NL', 'PH', 'US'])
+
+/** The country's name as it reads inside a sentence: "in the United States", "in Germany". */
+export function countryInSentence(code: string): string {
+  return COUNTRIES_WITH_ARTICLE.has(code) ? `the ${countryName(code)}` : countryName(code)
+}
+
 let languageNames: Intl.DisplayNames | null | undefined
 
 /** "English" for "en"; the code itself if Intl doesn't know it. */

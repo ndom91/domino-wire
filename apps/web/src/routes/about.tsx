@@ -69,7 +69,7 @@ function AboutPage() {
           <li>No ads.</li>
           <li>We don’t sell or share your data.</li>
           <li>
-            We don’t guess your politics. Blindspot and For You work from what you choose and, only
+            We don’t guess your politics. Blindspot and Briefing work from what you choose and, only
             if you turn it on, what you read.
           </li>
         </ul>

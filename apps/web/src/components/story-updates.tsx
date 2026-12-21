@@ -3,7 +3,7 @@ import { STORY_UPDATE_LABELS, type StoryUpdateEvent, type StoryUpdatesResponse }
 import { Button, PublisherLogo, SectionHeader } from '@dn/ui'
 import { CaretDownIcon } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
-import { Fragment, useId, useState } from 'react'
+import { useId, useState } from 'react'
 
 const STORY_UPDATES_SHOWN = 5
 
@@ -58,77 +58,80 @@ export function StoryUpdates({
           </span>
         }
       />
-      <ol id="story-updates-list">
+      <div id="story-updates-list">
         {dayGroups.map((group, groupIndex) => (
-          <Fragment key={group.items[0]?.id ?? group.dayKey}>
-            <li role="presentation" className={groupIndex === 0 ? undefined : 'mt-[22px]'}>
-              <h3 className="flex items-center justify-between gap-4 bg-band px-[14px] pt-[9px] pb-[8px] text-band-text">
-                <time dateTime={group.dayKey} className="min-w-0 type-period text-[1.375rem]">
-                  {dayDateLabel(group.firstCreatedAt, now, multipleUpdateYears)}
-                </time>
-                <span className="shrink-0 text-sm leading-none font-semibold text-band-muted">
-                  UTC
-                </span>
-              </h3>
-            </li>
-            {group.items.map((update) => (
-              <li
-                key={update.id}
-                className="relative before:absolute before:top-0 before:bottom-0 before:left-[4.75rem] before:w-px before:bg-text max-sm:before:left-[3.75rem]"
-              >
-                <div className="relative grid grid-cols-[4.75rem_minmax(0,1fr)] max-sm:grid-cols-[3.75rem_minmax(0,1fr)]">
-                  <time
-                    dateTime={update.createdAt}
-                    title={formatDateTime(update.createdAt)}
-                    className="pt-4 pr-3"
-                  >
+          <div
+            key={group.items[0]?.id ?? group.dayKey}
+            className={groupIndex === 0 ? undefined : 'mt-[22px]'}
+          >
+            <h3 className="flex items-center justify-between gap-4 bg-band px-[14px] pt-[9px] pb-[8px] text-band-text">
+              <time dateTime={group.dayKey} className="min-w-0 type-period text-[1.375rem]">
+                {dayDateLabel(group.firstCreatedAt, now, multipleUpdateYears)}
+              </time>
+              <span className="shrink-0 text-sm leading-none font-semibold text-band-muted">
+                UTC
+              </span>
+            </h3>
+            <ol>
+              {group.items.map((update) => (
+                <li
+                  key={update.id}
+                  className="relative before:absolute before:top-0 before:bottom-0 before:left-[4.75rem] before:w-px before:bg-text max-sm:before:left-[3.75rem]"
+                >
+                  <div className="relative grid grid-cols-[4.75rem_minmax(0,1fr)] max-sm:grid-cols-[3.75rem_minmax(0,1fr)]">
+                    <time
+                      dateTime={update.createdAt}
+                      title={formatDateTime(update.createdAt)}
+                      className="pt-4 pr-3"
+                    >
+                      <span
+                        className={
+                          update.kind === 'summary_revision'
+                            ? 'block type-numeral tabular-nums'
+                            : 'block type-meta font-bold tabular-nums'
+                        }
+                      >
+                        {clockTime(update.createdAt)}
+                      </span>
+                    </time>
                     <span
+                      aria-hidden
                       className={
                         update.kind === 'summary_revision'
-                          ? 'block type-numeral tabular-nums'
-                          : 'block type-meta font-bold tabular-nums'
+                          ? 'absolute top-5 left-[4.75rem] size-2.5 -translate-x-1/2 bg-accent max-sm:left-[3.75rem]'
+                          : 'absolute top-5 left-[4.75rem] size-2.5 -translate-x-1/2 border-2 border-text bg-surface max-sm:left-[3.75rem]'
                       }
-                    >
-                      {clockTime(update.createdAt)}
-                    </span>
-                  </time>
-                  <span
-                    aria-hidden
-                    className={
-                      update.kind === 'summary_revision'
-                        ? 'absolute top-5 left-[4.75rem] size-2.5 -translate-x-1/2 bg-accent max-sm:left-[3.75rem]'
-                        : 'absolute top-5 left-[4.75rem] size-2.5 -translate-x-1/2 border-2 border-text bg-surface max-sm:left-[3.75rem]'
-                    }
-                  />
-                  <div className="min-w-0 border-b border-border py-4 pl-6 max-sm:pl-4">
-                    {update.kind === 'new_reporting' &&
-                    update.sources.length &&
-                    !update.relatedStory &&
-                    !update.summaryDiff ? (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
-                        <span className="type-label whitespace-nowrap text-text-muted">
-                          +{plural(update.sources.length, 'source')}
-                        </span>
-                        <SupportingSources sources={update.sources} />
-                      </div>
-                    ) : (
-                      <>
-                        <p className="type-label text-text-muted">
-                          {STORY_UPDATE_LABELS[update.kind]}
-                        </p>
-                        <p className="mt-2 max-w-reading text-md font-semibold leading-snug">
-                          {update.description}
-                        </p>
-                        <UpdateDetail update={update} />
-                      </>
-                    )}
+                    />
+                    <div className="min-w-0 border-b border-border py-4 pl-6 max-sm:pl-4">
+                      {update.kind === 'new_reporting' &&
+                      update.sources.length &&
+                      !update.relatedStory &&
+                      !update.summaryDiff ? (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+                          <span className="type-label whitespace-nowrap text-text-muted">
+                            +{plural(update.sources.length, 'source')}
+                          </span>
+                          <SupportingSources sources={update.sources} />
+                        </div>
+                      ) : (
+                        <>
+                          <p className="type-label text-text-muted">
+                            {STORY_UPDATE_LABELS[update.kind]}
+                          </p>
+                          <p className="mt-2 max-w-reading text-md font-semibold leading-snug">
+                            {update.description}
+                          </p>
+                          <UpdateDetail update={update} />
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </li>
-            ))}
-          </Fragment>
+                </li>
+              ))}
+            </ol>
+          </div>
         ))}
-      </ol>
+      </div>
       {updates.items.length > STORY_UPDATES_SHOWN ? (
         <div className="mt-5 flex flex-wrap items-center gap-3 pl-[6.25rem] max-sm:pl-[4.75rem]">
           <Button

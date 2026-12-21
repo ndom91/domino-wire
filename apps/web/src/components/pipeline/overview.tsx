@@ -32,7 +32,7 @@ export function OverviewSection({
       <div className="mt-10 grid gap-10 lg:grid-cols-2">
         <section className="min-w-0" aria-labelledby="queues-heading">
           <SectionLabel id="queues-heading">Queues</SectionLabel>
-          <Table head={['Queue', 'Queued', 'Active', 'Failed', 'Oldest']}>
+          <Table label="Queues table" head={['Queue', 'Queued', 'Active', 'Failed', 'Oldest']}>
             {queues.map((q) => (
               <tr key={q.name}>
                 <Td mono>{q.name}</Td>
@@ -60,7 +60,10 @@ export function OverviewSection({
         </section>
         <section className="min-w-0" aria-labelledby="runs-heading">
           <SectionLabel id="runs-heading">Recent analysis runs</SectionLabel>
-          <Table head={['Operation', 'Model', 'Status', 'Started']}>
+          <Table
+            label="Recent analysis runs table"
+            head={['Operation', 'Model', 'Status', 'Started']}
+          >
             {recentRuns.map((r) => (
               <tr key={r.id}>
                 <Td mono>{r.operation}</Td>

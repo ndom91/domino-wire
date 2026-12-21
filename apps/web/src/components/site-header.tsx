@@ -30,7 +30,7 @@ function Strip() {
   const edition = useQuery(queries.edition()).data
   const editionAt = edition?.editionAt
   return (
-    <div className="bg-band text-sm text-band-text">
+    <div className="bg-band pt-(--dn-safe-top) text-sm text-band-text">
       <div className="mx-auto flex h-strip max-w-page items-center justify-between gap-4 px-gutter">
         <span suppressHydrationWarning>
           <b className="font-bold">{longDate(editionAt ?? new Date().toISOString())}</b>
@@ -60,8 +60,8 @@ export function SiteHeader({
   return (
     <>
       <Strip />
-      <div className="mx-auto max-w-page px-gutter pt-(--dn-safe-top)">
-        <header className="flex items-end justify-between gap-x-6 border-b-6 border-rule pt-5.5 pb-3.5 max-lg:gap-x-2 max-md:border-b-4">
+      <div className="mx-auto max-w-page px-gutter">
+        <header className="flex items-end justify-between gap-x-6 border-b-6 border-rule pt-5.5 pb-3.5 max-lg:gap-x-2 max-md:border-b-4 max-sm:gap-x-1">
           <Link to="/" className="type-masthead" aria-label="Domino, front page">
             Domino<span className="text-accent">.</span>
           </Link>
@@ -103,7 +103,7 @@ function SectionMenu({ items }: { items: ReturnType<typeof navFor> }) {
           <button
             type="button"
             aria-label={current ? `Sections, current: ${current.label}` : 'Sections'}
-            className="inline-flex min-h-tap items-center gap-1.5 px-2.5 text-base font-semibold"
+            className="inline-flex min-h-tap items-center gap-1.5 px-2.5 text-base font-semibold max-sm:px-1.5"
           >
             {current?.label ?? 'Sections'}
             <CaretDownIcon aria-hidden size={14} weight="bold" />
@@ -129,7 +129,7 @@ function SectionMenu({ items }: { items: ReturnType<typeof navFor> }) {
   )
 }
 
-/** Avatar button that opens Settings and Sign out. */
+/** Avatar button that opens the account page, theme and Sign out. */
 function UserMenu({ user }: { user: { name: string; email: string; username: string | null } }) {
   const { signOut } = useSignOut()
   const displayName = user.name || user.username || user.email
@@ -149,7 +149,7 @@ function UserMenu({ user }: { user: { name: string; email: string; username: str
       <p className="border-b border-border px-4 pt-2.5 pb-2.5 type-meta">
         Signed in as <b className="font-semibold text-text">{displayName}</b>
       </p>
-      <MenuLinkItem render={<Link to="/account" />}>Settings</MenuLinkItem>
+      <MenuLinkItem render={<Link to="/account" />}>Account</MenuLinkItem>
       <ThemeItem />
       <MenuItem tone="danger" onClick={signOut}>
         Sign out
@@ -188,11 +188,10 @@ function ThemeItem() {
   )
 }
 
-/** Always-dark footer: what Domino is, how summaries are made, and the main pages again. */
 /** Header for signed-out readers on the public pages: the wordmark and a way to sign in. */
 export function PublicHeader() {
   return (
-    <header className="mx-auto flex max-w-page items-center justify-between gap-4 border-b-6 border-rule px-gutter pt-6 pb-3">
+    <header className="mx-auto flex max-w-page items-center justify-between gap-4 border-b-6 border-rule px-gutter pt-[calc(1.5rem+var(--dn-safe-top))] pb-3">
       <Link
         to="/login"
         translate="no"
@@ -211,7 +210,9 @@ export function PublicHeader() {
   )
 }
 
-/** Site footer. Signed out (on the public pages) it shows only the legal links and sign-in. */
+const footerLink = 'inline-flex min-h-tap items-center hover:underline underline-offset-3'
+
+/** Always-dark site footer. Signed out (on the public pages) it shows only the legal links and sign-in. */
 export function SiteFooter({ user }: { user: { isAdmin: boolean } | null }) {
   return (
     <footer className="mt-24 bg-band text-band-text">
@@ -228,25 +229,25 @@ export function SiteFooter({ user }: { user: { isAdmin: boolean } | null }) {
             </p>
           </div>
           <nav aria-label="Footer">
-            <ul className="grid grid-cols-2 gap-x-6 gap-y-1 text-base font-semibold leading-snug">
+            <ul className="grid grid-cols-2 gap-x-6 text-base font-semibold leading-snug">
               {user ? (
                 <>
                   {navFor(user).map((item) => (
                     <li key={item.to}>
-                      <Link to={item.to} className="hover:underline underline-offset-3">
+                      <Link to={item.to} className={footerLink}>
                         {item.label}
                       </Link>
                     </li>
                   ))}
                   <li>
-                    <Link to="/account" className="hover:underline underline-offset-3">
+                    <Link to="/account" className={footerLink}>
                       Account
                     </Link>
                   </li>
                 </>
               ) : (
                 <li>
-                  <Link to="/login" className="hover:underline underline-offset-3">
+                  <Link to="/login" className={footerLink}>
                     Sign in
                   </Link>
                 </li>

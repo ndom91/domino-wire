@@ -44,7 +44,7 @@ function PublishersPage() {
   const { q = '', lean } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   // The field keeps its own text so typing never waits on the router; it follows the URL on
-  // back and forward. (Keying it on the URL, like the select, would drop focus per keystroke.)
+  // back and forward.
   const [query, setQuery] = useState(q)
   // What this field last wrote to the URL: the URL catching up with typing isn't a change to
   // copy back (it could be a keystroke behind).
@@ -84,11 +84,7 @@ function PublishersPage() {
           className="w-72 max-sm:w-full"
         />
         <Select
-          // Keyed on the URL so back and forward reset the field.
-          key={lean ?? 'any'}
           aria-label="Filter by political lean"
-          // Same height as the search field beside it.
-          className="min-h-tap"
           name="lean"
           options={LEAN_FILTER_OPTIONS}
           value={lean ?? null}

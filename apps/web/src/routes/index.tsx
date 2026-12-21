@@ -1,7 +1,6 @@
 import { dayLabel, plural } from '@dn/domain'
 import { REGION_LABELS, type Region, regionSchema, type StoryListItem } from '@dn/schemas'
 import {
-  Button,
   HeroStory,
   NarrativeColumn,
   PeriodBar,
@@ -14,6 +13,7 @@ import { useQuery, useSuspenseInfiniteQuery, useSuspenseQuery } from '@tanstack/
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod/mini'
 import { RouterLink } from '../components/link.tsx'
+import { LoadMore } from '../components/load-more.tsx'
 import { queries } from '../lib/api.ts'
 import { regionOptions } from '../lib/regions.ts'
 
@@ -109,11 +109,7 @@ function FeedPage() {
           <DaySections stories={latest} now={now} />
         )}
         <div className="pt-12 pb-16">
-          {list.hasNextPage ? (
-            <Button onClick={() => list.fetchNextPage()} loading={list.isFetchingNextPage}>
-              Show older stories
-            </Button>
-          ) : null}
+          <LoadMore list={list}>Show older stories</LoadMore>
         </div>
       </div>
 
